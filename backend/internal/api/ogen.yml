@@ -1,0 +1,5 @@
+# ogen settings. Unsupported features must fail generation, not silently skip operations.
+generator:
+  features:
+    disable:
+      - "paths/client"

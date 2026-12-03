@@ -19,7 +19,7 @@ them without an approved milestone.
 ```
 contracts/          SINGLE SOURCE OF TRUTH. api.yaml (OpenAPI 3.1), map-schema.json, realtime.json
   examples/         Generated bundle example, realtime message examples, invalid/ negative fixtures
-backend/            Go 1.23+ API (chi, pgx, sqlc, PostGIS, WebSockets, S3)
+backend/            Go 1.26+ API (chi, pgx, sqlc, PostGIS, WebSockets, S3)
 web-admin/          React + TypeScript + Vite + MapLibre GL JS map authoring tool
 ios/                Swift / SwiftUI app (CoreLocation, CoreMotion, MapKit, GRDB)
 android/            Kotlin / Jetpack Compose app (FusedLocation, ActivityRecognition, Room, WorkManager)
@@ -40,12 +40,12 @@ Full target tree with every planned package: `docs/architecture/repo-blueprint.m
 1. **Contracts change first, in their own PR.** Any new endpoint, field, enum value, WebSocket message or map
    option lands in `contracts/` *before* (or in a PR that contains only) the implementing code. Implementation
    PRs must not edit `contracts/` except to regenerate examples.
-2. **Every implementation proves conformance to the contract.** Backend handlers are hand-written but every
-   handler test passes its responses through `contracttest.AssertResponse`, and
-   `contracttest.AssertRoutesInContract` fails if the router serves anything `api.yaml` lacks (ADR-0006: Go
-   generators cannot read our OpenAPI 3.1 contract). Web-admin types are generated with `openapi-typescript`;
-   mobile DTOs via `openapi-generator` (Swift / Kotlin) or hand-written with a contract test that round-trips
-   `contracts/examples/*`. Generated code is never hand-edited.
+2. **Generated code is never hand-edited.** The Go server (router, typed models, validators) is generated
+   from `api.yaml` by ogen into `backend/internal/api/gen/`; run `make codegen` after every contract change
+   and commit the result (backend CI fails on stale code; ADR-0006). Handler tests also pass responses
+   through `contracttest.AssertResponse`. Web-admin types are generated with `openapi-typescript`; mobile DTOs
+   via `openapi-generator` (Swift / Kotlin) or hand-written with a contract test that round-trips
+   `contracts/examples/*`.
 3. **Versioning.**
    * `map-schema.json` carries `schema_version` (semver). Minor = additive optional fields/enum values only.
      Clients MUST ignore unknown properties in `extensions` and MUST play `fallback_challenge` for unknown
@@ -80,13 +80,13 @@ Full target tree with every planned package: `docs/architecture/repo-blueprint.m
 ## 5. Language conventions
 
 ### Go (`/backend`)
-* Go 1.23+, modules at `backend/go.mod` (module `github.com/doyley2000/cityrace/backend`).
+* Go 1.26+, modules at `backend/go.mod` (module `github.com/doyley2000/cityrace/backend`).
 * Layout: `cmd/api` (main), `internal/<domain>` (auth, maps, bundles, teams, races, sync, scoring,
   leaderboard, realtime, media, movement), `internal/platform/<infra>` (db, s3, config, httpx, logging).
   No `pkg/` unless something is genuinely imported by another module.
-* Router: `chi`, routes registered in `internal/server`. Request/response structs live next to their handler and
-  mirror `api.yaml` names exactly; contract tests (see §3.2) are mandatory for every endpoint, including at
-  least one error response.
+* HTTP: chi middleware in front of the ogen-generated router. Implement operations as methods on
+  `server.Handler` (it embeds `gen.UnimplementedHandler`); domain logic lives in `internal/<domain>` and
+  handlers stay thin. Contract tests (§3.2) are mandatory for every endpoint, including one error response.
 * DB: `pgx/v5` + `sqlc`. SQL lives in `internal/<domain>/queries.sql`; migrations in `backend/db/migrations`
   using `goose` (sequential, never edit a merged migration). Geography columns use `geography(Point,4326)`.
 * Errors: wrap with `fmt.Errorf("...: %w", err)`; map to RFC 9457 problems in one place (`httpx`). Never leak
@@ -161,6 +161,7 @@ cp .env.example .env
 make up                   # Postgres/PostGIS :5432, MinIO :9000 (console :9001), buckets created
 make contracts            # lint + validate contracts (needs node 22 + python3 + jsonschema)
 make backend-test         # after B1
+make codegen              # regenerate Go server code after editing contracts/api.yaml
 make backend-run          # API on :8080 (after B1)
 make web-test             # after W1
 make down / make reset    # stop / stop and delete volumes

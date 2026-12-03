@@ -47,9 +47,13 @@ func run() error {
 		return err
 	}
 
+	handler, err := server.New(server.Deps{Log: log, DB: pool, Version: version})
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(server.Deps{Log: log, DB: pool, Version: version}),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second, // sync batches from slow subway connections
 		WriteTimeout:      60 * time.Second,

@@ -1,16 +1,20 @@
-// Package server assembles the HTTP router. Domain packages register their
-// routes here as their milestones land (B2 auth, B3 maps, ...).
+// Package server assembles the HTTP stack: chi middleware in front of the
+// ogen-generated router (internal/api/gen). Domain handlers are added to
+// Handler as their milestones land (B2 auth, B3 maps, ...).
 package server
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/ogen-go/ogen/ogenerrors"
 
+	"github.com/doyley2000/cityrace/backend/internal/api/gen"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 )
 
@@ -25,41 +29,56 @@ type Deps struct {
 	Version string
 }
 
-// New returns the root router (a chi.Router so tests can walk its routes).
-func New(d Deps) chi.Router {
+// New returns the root HTTP handler.
+func New(d Deps) (http.Handler, error) {
+	api, err := gen.NewServer(&Handler{deps: d}, rejectAllAuth{},
+		gen.WithNotFound(httpx.NotFound),
+		gen.WithMethodNotAllowed(func(w http.ResponseWriter, r *http.Request, _ string) {
+			httpx.MethodNotAllowed(w, r)
+		}),
+		gen.WithErrorHandler(errorHandler(d.Log)),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("build api server: %w", err)
+	}
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
 	r.Use(httpx.RequestLogger(d.Log))
 	r.Use(httpx.Recoverer(d.Log))
-	r.NotFound(httpx.NotFound)
-	r.MethodNotAllowed(httpx.MethodNotAllowed)
-
-	r.Get("/healthz", health(d))
-	return r
+	r.Mount("/", api)
+	return r, nil
 }
 
-// healthResponse mirrors api.yaml operation getHealth (200 body).
-type healthResponse struct {
-	Status  string            `json:"status"`
-	Version string            `json:"version,omitempty"`
-	Checks  map[string]string `json:"checks"`
-}
-
-func health(d Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-
-		if err := d.DB.Ping(ctx); err != nil {
-			d.Log.WarnContext(ctx, "health: database ping failed", "err", err)
-			httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "dependency_down", "database unreachable")
-			return
+// errorHandler renders ogen's decode/validation/security errors as RFC 9457 problems.
+func errorHandler(log *slog.Logger) gen.ErrorHandler {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+		status := ogenerrors.ErrorCode(err)
+		code := "bad_request"
+		var secErr *ogenerrors.SecurityError
+		switch {
+		case errors.As(err, &secErr):
+			status, code = http.StatusUnauthorized, "unauthorized"
+		case status == http.StatusNotImplemented:
+			code = "not_implemented"
+		case status == http.StatusUnsupportedMediaType:
+			code = "unsupported_media_type"
+		case status >= 500:
+			code = "internal"
+			log.ErrorContext(ctx, "handler error", "err", err, "request_id", middleware.GetReqID(ctx))
 		}
-		httpx.WriteJSON(w, r, http.StatusOK, healthResponse{
-			Status:  "ok",
-			Version: d.Version,
-			Checks:  map[string]string{"database": "ok"},
-		})
+		detail := ""
+		if status < 500 && status != http.StatusUnauthorized {
+			detail = err.Error() // decode/validation messages are safe and help client devs
+		}
+		httpx.WriteProblem(w, r, status, code, detail)
 	}
+}
+
+// rejectAllAuth is the placeholder security handler until B2 adds JWT verification.
+type rejectAllAuth struct{}
+
+func (rejectAllAuth) HandleBearerAuth(ctx context.Context, _ gen.OperationName, _ gen.BearerAuth) (context.Context, error) {
+	return ctx, errors.New("authentication not implemented yet")
 }

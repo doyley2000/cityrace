@@ -1,11 +1,9 @@
 // Package contracttest checks handlers against contracts/api.yaml in tests.
 //
-// We write chi handlers by hand (Go OpenAPI generators do not yet handle our
-// OpenAPI 3.1 + JSON Schema 2020-12 contract; see ADR-0006) and instead prove
-// conformance in tests:
-//
-//   - AssertResponse validates a recorded response (status, headers, body schema).
-//   - AssertRoutesInContract fails if the router serves a path the contract lacks.
+// The ogen-generated server (internal/api/gen) guarantees routes, parameters and
+// typed bodies, but it treats the map document as opaque JSON and does not
+// check every schema keyword on responses. AssertResponse validates a recorded
+// response against the full contract, including map-schema.json (ADR-0006).
 //
 // Every handler test must call AssertResponse on each response it records.
 package contracttest
@@ -18,21 +16,17 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/pb33f/libopenapi"
 	validator "github.com/pb33f/libopenapi-validator"
 	"github.com/pb33f/libopenapi/datamodel"
-	v3 "github.com/pb33f/libopenapi/datamodel/high/v3"
 )
 
 var (
 	once    sync.Once
 	val     validator.Validator
-	model   *v3.Document
 	loadErr error
 )
 
@@ -59,12 +53,6 @@ func load(t testing.TB) {
 			loadErr = err
 			return
 		}
-		m, errs := doc.BuildV3Model()
-		if len(errs) > 0 {
-			loadErr = errs[0]
-			return
-		}
-		model = &m.Model
 		v, verrs := validator.NewValidator(doc)
 		if len(verrs) > 0 {
 			loadErr = verrs[0]
@@ -101,30 +89,5 @@ func AssertResponse(t testing.TB, req *http.Request, rec *httptest.ResponseRecor
 			t.Errorf("contract violation %s %s -> %d: %s", req.Method, req.URL.Path, rec.Code, msg)
 		}
 		t.Logf("response body: %s", body)
-	}
-}
-
-// AssertRoutesInContract fails for any route served by r that has no matching
-// method+path in api.yaml. chi and OpenAPI both use {param} placeholders.
-func AssertRoutesInContract(t testing.TB, r chi.Routes) {
-	t.Helper()
-	load(t)
-	err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
-		route = strings.TrimSuffix(route, "/*")
-		if route == "" {
-			route = "/"
-		}
-		item, ok := model.Paths.PathItems.Get(route)
-		if !ok {
-			t.Errorf("route %s %s is not in contracts/api.yaml", method, route)
-			return nil
-		}
-		if item.GetOperations().GetOrZero(strings.ToLower(method)) == nil {
-			t.Errorf("route %s %s: method not in contracts/api.yaml", method, route)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk routes: %v", err)
 	}
 }

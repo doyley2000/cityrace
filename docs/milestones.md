@@ -23,7 +23,7 @@ platform end-to-end. The ownership table still prevents conflicts.
 ## Wave 1: skeletons (fully parallel, no cross-lane deps)
 | ID | Lane | Title | Owns | Needs |
 |---|---|---|---|---|
-| B1 | A | Go skeleton: `cmd/api`, config, slog, chi, healthz, contract-test harness, goose, golangci, CI (sqlc lands with first queries in B2) | `backend/` (new), `.github/workflows/backend.yml` | P0 |
+| B1 | A | Go skeleton: `cmd/api`, config, slog, chi, healthz, ogen codegen + drift check, contract-test harness, goose, golangci, CI (sqlc lands with first queries in B2) | `backend/` (new), `.github/workflows/backend.yml` | P0 |
 | W1 | A | Vite+React+TS skeleton, generated API types, Ajv map validator, router, CI | `web-admin/` (new), `.github/workflows/web-admin.yml` | P0 |
 | I1 | B | Xcode project, SPM packages (`RaceEngine`, `OfflineStore`, `LocationKit`, `CityRaceAPI`), CI on macOS | `ios/` (new), `.github/workflows/ios.yml` | P0 |
 | A1 | B | Gradle multi-module skeleton, version catalog, Hilt, Compose shell, CI | `android/` (new), `.github/workflows/android.yml` | P0 |

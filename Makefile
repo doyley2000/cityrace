@@ -35,12 +35,15 @@ validate-contracts: ## Validate JSON Schemas, seed maps, realtime examples and n
 	python3 scripts/validate_contracts.py
 
 # ---------------------------------------------------------------- components (filled in by Phase 1 PRs)
-.PHONY: backend-test backend-lint backend-run web-test ios-test android-test test
+.PHONY: backend-test backend-lint backend-run codegen web-test ios-test android-test test
 backend-test: ## go vet + go test incl. Postgres integration tests (needs `make up` and .env)
 	cd backend && go vet ./... && go test -race -count=1 ./...
 
 backend-lint: ## golangci-lint
-	cd backend && go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8 run ./...
+	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+
+codegen: ## Regenerate Go server code from contracts/api.yaml (run after every contract change)
+	cd backend && go generate ./internal/api
 
 backend-run: ## Run API on :8080
 	cd backend && go run ./cmd/api

@@ -38,10 +38,14 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Generated code matches contracts/api.yaml
+        run: |
+          go generate ./internal/api
+          git status --porcelain -- . && test -z "$(git status --porcelain -- .)" || { echo "::error::Generated code is stale. Run 'make codegen' and commit the result."; exit 1; }
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v8
         with:
-          version: v1.64.8
+          version: v2.15.0
           working-directory: backend
       - run: go vet ./...
       - run: go test -race -count=1 ./...
