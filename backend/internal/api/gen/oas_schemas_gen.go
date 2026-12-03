@@ -89,10 +89,30 @@ func (s *Activity) UnmarshalText(data []byte) error {
 	}
 }
 
+type AdminArchiveMapForbidden Problem
+
+func (*AdminArchiveMapForbidden) adminArchiveMapRes() {}
+
 // AdminArchiveMapNoContent is response for AdminArchiveMap operation.
 type AdminArchiveMapNoContent struct{}
 
 func (*AdminArchiveMapNoContent) adminArchiveMapRes() {}
+
+type AdminArchiveMapNotFound Problem
+
+func (*AdminArchiveMapNotFound) adminArchiveMapRes() {}
+
+type AdminArchiveMapUnauthorized Problem
+
+func (*AdminArchiveMapUnauthorized) adminArchiveMapRes() {}
+
+type AdminCompleteAssetUploadConflict Problem
+
+func (*AdminCompleteAssetUploadConflict) adminCompleteAssetUploadRes() {}
+
+type AdminCompleteAssetUploadForbidden Problem
+
+func (*AdminCompleteAssetUploadForbidden) adminCompleteAssetUploadRes() {}
 
 // Map-schema.json Asset in authoring form.
 type AdminCompleteAssetUploadOK struct {
@@ -176,6 +196,14 @@ func (s *AdminCompleteAssetUploadOK) SetDurationSeconds(val OptFloat64) {
 }
 
 func (*AdminCompleteAssetUploadOK) adminCompleteAssetUploadRes() {}
+
+type AdminCompleteAssetUploadUnauthorized Problem
+
+func (*AdminCompleteAssetUploadUnauthorized) adminCompleteAssetUploadRes() {}
+
+type AdminCreateAssetUploadForbidden Problem
+
+func (*AdminCreateAssetUploadForbidden) adminCreateAssetUploadRes() {}
 
 type AdminCreateAssetUploadReq struct {
 	MapID    Slug                          `json:"map_id"`
@@ -312,9 +340,21 @@ type AdminCreateAssetUploadRequestEntityTooLarge Problem
 
 func (*AdminCreateAssetUploadRequestEntityTooLarge) adminCreateAssetUploadRes() {}
 
+type AdminCreateAssetUploadUnauthorized Problem
+
+func (*AdminCreateAssetUploadUnauthorized) adminCreateAssetUploadRes() {}
+
 type AdminCreateAssetUploadUnsupportedMediaType Problem
 
 func (*AdminCreateAssetUploadUnsupportedMediaType) adminCreateAssetUploadRes() {}
+
+type AdminCreateMapConflict Problem
+
+func (*AdminCreateMapConflict) adminCreateMapRes() {}
+
+type AdminCreateMapForbidden Problem
+
+func (*AdminCreateMapForbidden) adminCreateMapRes() {}
 
 type AdminCreateMapReq struct {
 	MapID Slug             `json:"map_id"`
@@ -379,6 +419,30 @@ func (s *AdminCreateMapReqCloneFrom) SetVersion(val int) {
 	s.Version = val
 }
 
+type AdminCreateMapUnauthorized Problem
+
+func (*AdminCreateMapUnauthorized) adminCreateMapRes() {}
+
+type AdminGetMapForbidden Problem
+
+func (*AdminGetMapForbidden) adminGetMapRes() {}
+
+type AdminGetMapNotFound Problem
+
+func (*AdminGetMapNotFound) adminGetMapRes() {}
+
+type AdminGetMapUnauthorized Problem
+
+func (*AdminGetMapUnauthorized) adminGetMapRes() {}
+
+type AdminGetVersionForbidden Problem
+
+func (*AdminGetVersionForbidden) adminGetVersionRes() {}
+
+type AdminGetVersionNotFound Problem
+
+func (*AdminGetVersionNotFound) adminGetVersionRes() {}
+
 type AdminGetVersionOK struct {
 	Version  MapVersion    `json:"version"`
 	Document MapDefinition `json:"document"`
@@ -405,6 +469,14 @@ func (s *AdminGetVersionOK) SetDocument(val MapDefinition) {
 }
 
 func (*AdminGetVersionOK) adminGetVersionRes() {}
+
+type AdminGetVersionUnauthorized Problem
+
+func (*AdminGetVersionUnauthorized) adminGetVersionRes() {}
+
+type AdminListMapsForbidden Problem
+
+func (*AdminListMapsForbidden) adminListMapsRes() {}
 
 type AdminListMapsOK struct {
 	Items      []AdminMapSummary `json:"items"`
@@ -433,6 +505,18 @@ func (s *AdminListMapsOK) SetNextCursor(val OptNilNextCursor) {
 
 func (*AdminListMapsOK) adminListMapsRes() {}
 
+type AdminListMapsUnauthorized Problem
+
+func (*AdminListMapsUnauthorized) adminListMapsRes() {}
+
+type AdminListVersionsForbidden Problem
+
+func (*AdminListVersionsForbidden) adminListVersionsRes() {}
+
+type AdminListVersionsNotFound Problem
+
+func (*AdminListVersionsNotFound) adminListVersionsRes() {}
+
 type AdminListVersionsOK struct {
 	Items []MapVersion `json:"items"`
 }
@@ -448,6 +532,10 @@ func (s *AdminListVersionsOK) SetItems(val []MapVersion) {
 }
 
 func (*AdminListVersionsOK) adminListVersionsRes() {}
+
+type AdminListVersionsUnauthorized Problem
+
+func (*AdminListVersionsUnauthorized) adminListVersionsRes() {}
 
 // Merged schema.
 // Ref: #/components/schemas/AdminMap
@@ -781,6 +869,26 @@ func (s *AdminMapSummaryStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+type AdminPublishMapConflict Problem
+
+func (*AdminPublishMapConflict) adminPublishMapRes() {}
+
+type AdminPublishMapForbidden Problem
+
+func (*AdminPublishMapForbidden) adminPublishMapRes() {}
+
+type AdminPublishMapNotFound Problem
+
+func (*AdminPublishMapNotFound) adminPublishMapRes() {}
+
+type AdminPublishMapPreconditionFailed Problem
+
+func (*AdminPublishMapPreconditionFailed) adminPublishMapRes() {}
+
+type AdminPublishMapPreconditionRequired Problem
+
+func (*AdminPublishMapPreconditionRequired) adminPublishMapRes() {}
+
 type AdminPublishMapReq struct {
 	ReleaseNotes OptString `json:"release_notes"`
 	// If false, version is published but not offered to new racers yet.
@@ -806,6 +914,22 @@ func (s *AdminPublishMapReq) SetReleaseNotes(val OptString) {
 func (s *AdminPublishMapReq) SetMakeCurrent(val OptBool) {
 	s.MakeCurrent = val
 }
+
+type AdminPublishMapUnauthorized Problem
+
+func (*AdminPublishMapUnauthorized) adminPublishMapRes() {}
+
+type AdminSaveDraftConflict Problem
+
+func (*AdminSaveDraftConflict) adminSaveDraftRes() {}
+
+type AdminSaveDraftForbidden Problem
+
+func (*AdminSaveDraftForbidden) adminSaveDraftRes() {}
+
+type AdminSaveDraftNotFound Problem
+
+func (*AdminSaveDraftNotFound) adminSaveDraftRes() {}
 
 type AdminSaveDraftOK struct {
 	SavedAt    time.Time        `json:"saved_at"`
@@ -868,6 +992,22 @@ type AdminSaveDraftPreconditionRequired Problem
 
 func (*AdminSaveDraftPreconditionRequired) adminSaveDraftRes() {}
 
+type AdminSaveDraftUnauthorized Problem
+
+func (*AdminSaveDraftUnauthorized) adminSaveDraftRes() {}
+
+type AdminUpdateVersionStatusConflict Problem
+
+func (*AdminUpdateVersionStatusConflict) adminUpdateVersionStatusRes() {}
+
+type AdminUpdateVersionStatusForbidden Problem
+
+func (*AdminUpdateVersionStatusForbidden) adminUpdateVersionStatusRes() {}
+
+type AdminUpdateVersionStatusNotFound Problem
+
+func (*AdminUpdateVersionStatusNotFound) adminUpdateVersionStatusRes() {}
+
 type AdminUpdateVersionStatusReq struct {
 	Status AdminUpdateVersionStatusReqStatus `json:"status"`
 }
@@ -922,6 +1062,22 @@ func (s *AdminUpdateVersionStatusReqStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type AdminUpdateVersionStatusUnauthorized Problem
+
+func (*AdminUpdateVersionStatusUnauthorized) adminUpdateVersionStatusRes() {}
+
+type AdminValidateDraftForbidden Problem
+
+func (*AdminValidateDraftForbidden) adminValidateDraftRes() {}
+
+type AdminValidateDraftNotFound Problem
+
+func (*AdminValidateDraftNotFound) adminValidateDraftRes() {}
+
+type AdminValidateDraftUnauthorized Problem
+
+func (*AdminValidateDraftUnauthorized) adminValidateDraftRes() {}
 
 // Ref: #/components/schemas/AuthTokens
 type AuthTokens struct {
@@ -5532,36 +5688,26 @@ func (s *Problem) SetRequestID(val OptString) {
 	s.RequestID = val
 }
 
-func (*Problem) abandonRaceRes()              {}
-func (*Problem) adminArchiveMapRes()          {}
-func (*Problem) adminCompleteAssetUploadRes() {}
-func (*Problem) adminCreateMapRes()           {}
-func (*Problem) adminGetMapRes()              {}
-func (*Problem) adminGetVersionRes()          {}
-func (*Problem) adminListMapsRes()            {}
-func (*Problem) adminListVersionsRes()        {}
-func (*Problem) adminPublishMapRes()          {}
-func (*Problem) adminUpdateVersionStatusRes() {}
-func (*Problem) adminValidateDraftRes()       {}
-func (*Problem) connectRealtimeRes()          {}
-func (*Problem) createMediaUploadRes()        {}
-func (*Problem) createRaceRes()               {}
-func (*Problem) createRealtimeTicketRes()     {}
-func (*Problem) deleteMeRes()                 {}
-func (*Problem) getHealthRes()                {}
-func (*Problem) getLeaderboardRes()           {}
-func (*Problem) getMapRes()                   {}
-func (*Problem) getMeRes()                    {}
-func (*Problem) getRaceResultRes()            {}
-func (*Problem) listMapsRes()                 {}
-func (*Problem) listMyRacesRes()              {}
-func (*Problem) logoutRes()                   {}
-func (*Problem) refreshTokensRes()            {}
-func (*Problem) rotateInviteCodeRes()         {}
-func (*Problem) setReadyRes()                 {}
-func (*Problem) signInDevRes()                {}
-func (*Problem) startRaceRes()                {}
-func (*Problem) updateMeRes()                 {}
+func (*Problem) abandonRaceRes()          {}
+func (*Problem) connectRealtimeRes()      {}
+func (*Problem) createMediaUploadRes()    {}
+func (*Problem) createRaceRes()           {}
+func (*Problem) createRealtimeTicketRes() {}
+func (*Problem) deleteMeRes()             {}
+func (*Problem) getHealthRes()            {}
+func (*Problem) getLeaderboardRes()       {}
+func (*Problem) getMapRes()               {}
+func (*Problem) getMeRes()                {}
+func (*Problem) getRaceResultRes()        {}
+func (*Problem) listMapsRes()             {}
+func (*Problem) listMyRacesRes()          {}
+func (*Problem) logoutRes()               {}
+func (*Problem) refreshTokensRes()        {}
+func (*Problem) rotateInviteCodeRes()     {}
+func (*Problem) setReadyRes()             {}
+func (*Problem) signInDevRes()            {}
+func (*Problem) startRaceRes()            {}
+func (*Problem) updateMeRes()             {}
 
 // Merged schema.
 // Ref: #/components/schemas/Race

@@ -802,7 +802,9 @@ func decodeAdminListVersionsParams(args [1]string, argsEscaped bool, r *http.Req
 
 // AdminPublishMapParams is parameters of adminPublishMap operation.
 type AdminPublishMapParams struct {
-	IfMatch string
+	// ETag from the last read or save. Omitting it returns `428`; it is declared optional so the server,
+	// not the request decoder, gives that answer.
+	IfMatch OptString `json:",omitempty,omitzero"`
 	MapId   Slug
 }
 
@@ -812,7 +814,9 @@ func unpackAdminPublishMapParams(packed middleware.Parameters) (params AdminPubl
 			Name: "If-Match",
 			In:   "header",
 		}
-		params.IfMatch = packed[key].(string)
+		if v, ok := packed[key]; ok {
+			params.IfMatch = v.(OptString)
+		}
 	}
 	{
 		key := middleware.ParameterKey{
@@ -834,23 +838,28 @@ func decodeAdminPublishMapParams(args [1]string, argsEscaped bool, r *http.Reque
 		}
 		if err := h.HasParam(cfg); err == nil {
 			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
+				var paramsDotIfMatchVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIfMatchVal = c
+					return nil
+				}(); err != nil {
 					return err
 				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.IfMatch = c
+				params.IfMatch.SetTo(paramsDotIfMatchVal)
 				return nil
 			}); err != nil {
 				return err
 			}
-		} else {
-			return err
 		}
 		return nil
 	}(); err != nil {
@@ -925,7 +934,9 @@ func decodeAdminPublishMapParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // AdminSaveDraftParams is parameters of adminSaveDraft operation.
 type AdminSaveDraftParams struct {
-	IfMatch string
+	// ETag from the last read or save. Omitting it returns `428`; it is declared optional so the server,
+	// not the request decoder, gives that answer.
+	IfMatch OptString `json:",omitempty,omitzero"`
 	MapId   Slug
 }
 
@@ -935,7 +946,9 @@ func unpackAdminSaveDraftParams(packed middleware.Parameters) (params AdminSaveD
 			Name: "If-Match",
 			In:   "header",
 		}
-		params.IfMatch = packed[key].(string)
+		if v, ok := packed[key]; ok {
+			params.IfMatch = v.(OptString)
+		}
 	}
 	{
 		key := middleware.ParameterKey{
@@ -957,23 +970,28 @@ func decodeAdminSaveDraftParams(args [1]string, argsEscaped bool, r *http.Reques
 		}
 		if err := h.HasParam(cfg); err == nil {
 			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
+				var paramsDotIfMatchVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIfMatchVal = c
+					return nil
+				}(); err != nil {
 					return err
 				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.IfMatch = c
+				params.IfMatch.SetTo(paramsDotIfMatchVal)
 				return nil
 			}); err != nil {
 				return err
 			}
-		} else {
-			return err
 		}
 		return nil
 	}(); err != nil {

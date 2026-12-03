@@ -270,6 +270,7 @@ paths:
           in: query
           schema: { type: string, maxLength: 100 }
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "200":
           description: Maps visible to this editor
           content:
@@ -303,6 +304,8 @@ paths:
                     map_id: { $ref: "#/components/schemas/Slug" }
                     version: { type: integer, minimum: 1 }
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "201":
           description: Created
           headers:
@@ -321,6 +324,8 @@ paths:
       operationId: adminGetMap
       summary: Get map with current draft
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Map with current draft
           headers:
@@ -335,6 +340,8 @@ paths:
       summary: Archive a map (soft delete)
       description: Hides the map from the catalogue and blocks new races. Existing races and leaderboards are preserved.
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "204": { description: "Archived" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -356,6 +363,10 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MapDefinition" }
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "200":
           description: Saved
           headers:
@@ -379,6 +390,8 @@ paths:
       operationId: adminValidateDraft
       summary: Full schema + semantic validation of the current draft
       responses:
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "200":
           description: Validation report
@@ -409,6 +422,11 @@ paths:
                 release_notes: { type: string, maxLength: 1000 }
                 make_current: { type: boolean, default: true, description: "If false, version is published but not offered to new racers yet." }
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
         "201":
           description: Published
           content:
@@ -425,6 +443,8 @@ paths:
       operationId: adminListVersions
       summary: List published versions
       responses:
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "200":
           description: Versions, newest first
@@ -445,6 +465,8 @@ paths:
       operationId: adminGetVersion
       summary: Get a published version (authoring form, plaintext answers)
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Version document
           content:
@@ -470,6 +492,9 @@ paths:
               properties:
                 status: { type: string, enum: [current, retired] }
       responses:
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "200":
           description: Updated
@@ -499,6 +524,8 @@ paths:
                 bytes: { type: integer, minimum: 1, maximum: 104857600 }
                 sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "201":
           description: Upload slot
           content:
@@ -518,6 +545,8 @@ paths:
       operationId: adminCompleteAssetUpload
       summary: Finalize an asset upload
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Asset ready. Returns the manifest entry to place in the draft's `assets` array.
           content:
@@ -1045,7 +1074,8 @@ components:
     IfMatch:
       name: If-Match
       in: header
-      required: true
+      description: ETag from the last read or save. Omitting it returns `428`; it is declared optional so the server, not the request decoder, gives that answer.
+      required: false
       schema: { type: string }
     IdempotencyKey:
       name: Idempotency-Key
