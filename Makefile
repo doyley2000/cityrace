@@ -43,7 +43,7 @@ backend-lint: ## golangci-lint
 	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 
 codegen: ## Regenerate Go code: ogen server from contracts/api.yaml + sqlc queries
-	cd backend && go tool sqlc generate && go generate ./internal/api
+	cd backend && go tool sqlc generate && go generate ./internal/api ./internal/mapdef
 
 dev-keys: ## Create a local Ed25519 JWT signing key at backend/.dev/jwt_ed25519.pem
 	mkdir -p backend/.dev && test -f backend/.dev/jwt_ed25519.pem || openssl genpkey -algorithm ed25519 -out backend/.dev/jwt_ed25519.pem

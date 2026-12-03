@@ -5,6 +5,7 @@ on:
     paths:
       - "backend/**"
       - "contracts/**"
+      - "docs/seed-maps/**"
       - ".github/workflows/backend.yml"
   push:
     branches: [master, main]
@@ -41,7 +42,7 @@ jobs:
       - name: Generated code (ogen + sqlc) is up to date
         run: |
           go tool sqlc generate
-          go generate ./internal/api
+          go generate ./internal/api ./internal/mapdef
           git status --porcelain -- . && test -z "$(git status --porcelain -- .)" || { echo "::error::Generated code is stale. Run 'make codegen' and commit the result."; exit 1; }
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v8
