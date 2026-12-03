@@ -1,0 +1,348 @@
+{
+  "description": "Geofence vectors. Spec: scripts/reference_impl.py. Numbers must match within tolerance_m; booleans exactly.",
+  "earth_radius_m": 6371008.8,
+  "tolerance_m": 0.5,
+  "accuracy_slack_factor": 0.5,
+  "max_accuracy_slack_m": 40,
+  "circle": [
+    {
+      "note": "fix on the pin",
+      "centre": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "radius_m": 60,
+      "fix": {
+        "lat": 40.75272,
+        "lng": -73.97722,
+        "accuracy_m": 5
+      },
+      "expected": {
+        "distance_m": 0.0,
+        "effective_radius_m": 62.5,
+        "inside": true
+      }
+    },
+    {
+      "note": "~50 m north, good accuracy: inside",
+      "centre": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "radius_m": 60,
+      "fix": {
+        "lat": 40.75317,
+        "lng": -73.97722,
+        "accuracy_m": 8
+      },
+      "expected": {
+        "distance_m": 50.04,
+        "effective_radius_m": 64.0,
+        "inside": true
+      }
+    },
+    {
+      "note": "~70 m north, 10 m accuracy: inside only thanks to 5 m slack",
+      "centre": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "radius_m": 66,
+      "fix": {
+        "lat": 40.75335,
+        "lng": -73.97722,
+        "accuracy_m": 10
+      },
+      "expected": {
+        "distance_m": 70.05,
+        "effective_radius_m": 71.0,
+        "inside": true
+      }
+    },
+    {
+      "note": "~90 m east, urban-canyon 120 m accuracy: slack capped at 40 m -> inside",
+      "centre": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "radius_m": 60,
+      "fix": {
+        "lat": 40.75272,
+        "lng": -73.97616,
+        "accuracy_m": 120
+      },
+      "expected": {
+        "distance_m": 89.29,
+        "effective_radius_m": 100.0,
+        "inside": true
+      }
+    },
+    {
+      "note": "~120 m east, 120 m accuracy: capped slack is not enough -> outside",
+      "centre": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "radius_m": 60,
+      "fix": {
+        "lat": 40.75272,
+        "lng": -73.9758,
+        "accuracy_m": 120
+      },
+      "expected": {
+        "distance_m": 119.61,
+        "effective_radius_m": 100.0,
+        "inside": false
+      }
+    },
+    {
+      "note": "NYPL lions from Grand Central clock: far outside",
+      "centre": {
+        "lat": 40.7531,
+        "lng": -73.9817
+      },
+      "radius_m": 60,
+      "fix": {
+        "lat": 40.75272,
+        "lng": -73.97722,
+        "accuracy_m": 5
+      },
+      "expected": {
+        "distance_m": 379.73,
+        "effective_radius_m": 62.5,
+        "inside": false
+      }
+    }
+  ],
+  "polygon": [
+    {
+      "note": "centre of Bethesda Terrace box",
+      "ring": [
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        }
+      ],
+      "fix": {
+        "lat": 40.7739,
+        "lng": -73.9708,
+        "accuracy_m": 10
+      },
+      "expected": {
+        "inside_ring": true,
+        "distance_to_edge_m": 66.72,
+        "slack_m": 5.0,
+        "inside": true
+      }
+    },
+    {
+      "note": "just outside north edge (~6 m), 20 m accuracy -> slack 10 m -> inside",
+      "ring": [
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        }
+      ],
+      "fix": {
+        "lat": 40.77455,
+        "lng": -73.9708,
+        "accuracy_m": 20
+      },
+      "expected": {
+        "inside_ring": false,
+        "distance_to_edge_m": 5.56,
+        "slack_m": 10.0,
+        "inside": true
+      }
+    },
+    {
+      "note": "~30 m outside west edge, 20 m accuracy -> outside",
+      "ring": [
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        }
+      ],
+      "fix": {
+        "lat": 40.7739,
+        "lng": -73.97196,
+        "accuracy_m": 20
+      },
+      "expected": {
+        "inside_ring": false,
+        "distance_to_edge_m": 30.31,
+        "slack_m": 10.0,
+        "inside": false
+      }
+    },
+    {
+      "note": "~30 m outside west edge, 200 m accuracy -> slack capped 40 m -> inside",
+      "ring": [
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.97
+        },
+        {
+          "lat": 40.7733,
+          "lng": -73.9716
+        },
+        {
+          "lat": 40.7745,
+          "lng": -73.9716
+        }
+      ],
+      "fix": {
+        "lat": 40.7739,
+        "lng": -73.97196,
+        "accuracy_m": 200
+      },
+      "expected": {
+        "inside_ring": false,
+        "distance_to_edge_m": 30.31,
+        "slack_m": 40.0,
+        "inside": true
+      }
+    }
+  ],
+  "manual_checkin": [
+    {
+      "note": "best recent fix 200 m away -> allowed",
+      "stop": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "max_distance_m": 300,
+      "lookback_seconds": 120,
+      "now_ms": 600000,
+      "fixes": [
+        {
+          "t_ms": 590000,
+          "lat": 40.75452,
+          "lng": -73.97722
+        }
+      ],
+      "expected": {
+        "best_distance_m": 200.15,
+        "allowed": true
+      }
+    },
+    {
+      "note": "only fix is 400 m away -> refused",
+      "stop": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "max_distance_m": 300,
+      "lookback_seconds": 120,
+      "now_ms": 600000,
+      "fixes": [
+        {
+          "t_ms": 595000,
+          "lat": 40.75632,
+          "lng": -73.97722
+        }
+      ],
+      "expected": {
+        "best_distance_m": 400.3,
+        "allowed": false
+      }
+    },
+    {
+      "note": "close fix is too old (outside lookback) -> refused",
+      "stop": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "max_distance_m": 300,
+      "lookback_seconds": 120,
+      "now_ms": 600000,
+      "fixes": [
+        {
+          "t_ms": 400000,
+          "lat": 40.7528,
+          "lng": -73.97722
+        },
+        {
+          "t_ms": 598000,
+          "lat": 40.75632,
+          "lng": -73.97722
+        }
+      ],
+      "expected": {
+        "best_distance_m": 400.3,
+        "allowed": false
+      }
+    },
+    {
+      "note": "no fixes at all -> refused",
+      "stop": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "max_distance_m": 300,
+      "lookback_seconds": 120,
+      "now_ms": 600000,
+      "fixes": [],
+      "expected": {
+        "best_distance_m": null,
+        "allowed": false
+      }
+    }
+  ]
+}

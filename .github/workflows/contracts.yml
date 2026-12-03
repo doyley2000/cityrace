@@ -5,7 +5,7 @@ on:
     paths:
       - "contracts/**"
       - "docs/seed-maps/**"
-      - "scripts/validate_contracts.py"
+      - "scripts/**"
       - "redocly.yaml"
       - ".redocly.lint-ignore.yaml"
       - ".github/workflows/contracts.yml"
