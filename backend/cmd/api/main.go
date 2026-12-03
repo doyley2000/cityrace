@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/platform/config"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db"
 	"github.com/doyley2000/cityrace/backend/internal/platform/logging"
@@ -47,7 +48,22 @@ func run() error {
 		return err
 	}
 
-	handler, err := server.New(server.Deps{Log: log, DB: pool, Version: version})
+	key, ephemeral, err := auth.LoadOrGenerateKey(cfg.JWTPrivateKeyFile, cfg.Env == "local")
+	if err != nil {
+		return err
+	}
+	if ephemeral {
+		log.Warn("using an ephemeral JWT key; tokens die on restart (run `make dev-keys`)")
+	}
+	authSvc := auth.NewService(pool, auth.NewSigner(key, cfg.JWTIssuer))
+
+	handler, err := server.New(server.Deps{
+		Log: log, DB: pool, Version: version,
+		Auth:     authSvc,
+		Apple:    auth.NewOIDCVerifier(ctx, auth.AppleConfig(cfg.AppleAudiences)),
+		Google:   auth.NewOIDCVerifier(ctx, auth.GoogleConfig(cfg.GoogleAudiences)),
+		DevLogin: cfg.DevLoginEnabled,
+	})
 	if err != nil {
 		return err
 	}

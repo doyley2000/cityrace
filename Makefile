@@ -35,15 +35,18 @@ validate-contracts: ## Validate JSON Schemas, seed maps, realtime examples and n
 	python3 scripts/validate_contracts.py
 
 # ---------------------------------------------------------------- components (filled in by Phase 1 PRs)
-.PHONY: backend-test backend-lint backend-run codegen web-test ios-test android-test test
+.PHONY: backend-test backend-lint backend-run codegen dev-keys web-test ios-test android-test test
 backend-test: ## go vet + go test incl. Postgres integration tests (needs `make up` and .env)
-	cd backend && go vet ./... && go test -race -count=1 ./...
+	cd backend && go vet ./... && go test -race -count=1 -p 1 ./...
 
 backend-lint: ## golangci-lint
 	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 
-codegen: ## Regenerate Go server code from contracts/api.yaml (run after every contract change)
-	cd backend && go generate ./internal/api
+codegen: ## Regenerate Go code: ogen server from contracts/api.yaml + sqlc queries
+	cd backend && go tool sqlc generate && go generate ./internal/api
+
+dev-keys: ## Create a local Ed25519 JWT signing key at backend/.dev/jwt_ed25519.pem
+	mkdir -p backend/.dev && test -f backend/.dev/jwt_ed25519.pem || openssl genpkey -algorithm ed25519 -out backend/.dev/jwt_ed25519.pem
 
 backend-run: ## Run API on :8080
 	cd backend && go run ./cmd/api

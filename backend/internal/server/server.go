@@ -15,6 +15,7 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 
 	"github.com/doyley2000/cityrace/backend/internal/api/gen"
+	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 )
 
@@ -27,11 +28,20 @@ type Deps struct {
 	Log     *slog.Logger
 	DB      Pinger
 	Version string
+
+	Auth     *auth.Service        // nil in tests that only exercise health/fallbacks
+	Apple    auth.IDTokenVerifier // Sign in with Apple
+	Google   auth.IDTokenVerifier // Google Sign-In
+	DevLogin bool                 // POST /v1/auth/dev enabled (local only)
 }
 
 // New returns the root HTTP handler.
 func New(d Deps) (http.Handler, error) {
-	api, err := gen.NewServer(&Handler{deps: d}, rejectAllAuth{},
+	var signer *auth.Signer
+	if d.Auth != nil {
+		signer = d.Auth.Signer()
+	}
+	api, err := gen.NewServer(&Handler{deps: d}, bearerAuth{signer: signer},
 		gen.WithNotFound(httpx.NotFound),
 		gen.WithMethodNotAllowed(func(w http.ResponseWriter, r *http.Request, _ string) {
 			httpx.MethodNotAllowed(w, r)
@@ -74,11 +84,4 @@ func errorHandler(log *slog.Logger) gen.ErrorHandler {
 		}
 		httpx.WriteProblem(w, r, status, code, detail)
 	}
-}
-
-// rejectAllAuth is the placeholder security handler until B2 adds JWT verification.
-type rejectAllAuth struct{}
-
-func (rejectAllAuth) HandleBearerAuth(ctx context.Context, _ gen.OperationName, _ gen.BearerAuth) (context.Context, error) {
-	return ctx, errors.New("authentication not implemented yet")
 }

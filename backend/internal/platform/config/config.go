@@ -23,6 +23,8 @@ type Config struct {
 	JWTIssuer         string
 	JWTPrivateKeyFile string
 	DevLoginEnabled   bool
+	AppleAudiences    []string // APPLE_BUNDLE_IDS: iOS bundle ids + web Services ID
+	GoogleAudiences   []string // GOOGLE_CLIENT_IDS: iOS, Android and web OAuth client ids
 }
 
 type S3Config struct {
@@ -57,6 +59,8 @@ func Load() (Config, error) {
 		JWTIssuer:         str("JWT_ISSUER", "cityrace-local"),
 		JWTPrivateKeyFile: os.Getenv("JWT_PRIVATE_KEY_FILE"),
 		DevLoginEnabled:   boolean("AUTH_DEV_LOGIN_ENABLED", false),
+		AppleAudiences:    list("APPLE_BUNDLE_IDS"),
+		GoogleAudiences:   list("GOOGLE_CLIENT_IDS"),
 	}
 	return c, c.validate()
 }
@@ -71,6 +75,9 @@ func (c Config) validate() error {
 	default:
 		errs = append(errs, fmt.Errorf("APP_ENV must be local, staging or production, got %q", c.Env))
 	}
+	if c.Env != "local" && c.JWTPrivateKeyFile == "" {
+		errs = append(errs, errors.New("JWT_PRIVATE_KEY_FILE is required outside APP_ENV=local"))
+	}
 	if c.DevLoginEnabled && c.Env != "local" {
 		errs = append(errs, errors.New("AUTH_DEV_LOGIN_ENABLED is only allowed when APP_ENV=local"))
 	}
@@ -82,6 +89,16 @@ func str(key, def string) string {
 		return v
 	}
 	return def
+}
+
+func list(key string) []string {
+	var out []string
+	for _, v := range strings.Split(os.Getenv(key), ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func boolean(key string, def bool) bool {

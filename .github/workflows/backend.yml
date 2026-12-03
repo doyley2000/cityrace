@@ -38,8 +38,9 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - name: Generated code matches contracts/api.yaml
+      - name: Generated code (ogen + sqlc) is up to date
         run: |
+          go tool sqlc generate
           go generate ./internal/api
           git status --porcelain -- . && test -z "$(git status --porcelain -- .)" || { echo "::error::Generated code is stale. Run 'make codegen' and commit the result."; exit 1; }
       - name: golangci-lint
@@ -48,5 +49,5 @@ jobs:
           version: v2.15.0
           working-directory: backend
       - run: go vet ./...
-      - run: go test -race -count=1 ./...
+      - run: go test -race -count=1 -p 1 ./... # -p 1: integration tests share cityrace_test
       - run: go build -o /dev/null ./cmd/api
