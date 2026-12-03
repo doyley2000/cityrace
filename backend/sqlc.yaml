@@ -6,12 +6,12 @@ sql:
     schema: db/migrations
     queries: internal/auth/queries.sql
     gen:
-      go:
+      go: &go
         package: store
         out: internal/auth/store
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
+        overrides: &overrides
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
           - db_type: uuid
@@ -36,3 +36,11 @@ sql:
               import: time
               type: Time
               pointer: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/maps/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/maps/store
+        overrides: *overrides

@@ -10,6 +10,33 @@ import (
 	"github.com/google/uuid"
 )
 
+type Map struct {
+	ID                string
+	Title             string
+	City              *string
+	Draft             []byte
+	DraftRevision     int32
+	PublishedRevision *int32
+	CurrentVersion    *int32
+	ArchivedAt        *time.Time
+	CreatedBy         *uuid.UUID
+	UpdatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type MapVersion struct {
+	MapID          string
+	Version        int32
+	Status         string
+	SchemaVersion  string
+	Document       []byte
+	DocumentSha256 string
+	ReleaseNotes   *string
+	PublishedBy    *uuid.UUID
+	PublishedAt    time.Time
+}
+
 type RefreshToken struct {
 	ID        uuid.UUID
 	FamilyID  uuid.UUID
