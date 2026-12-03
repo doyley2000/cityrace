@@ -3,7 +3,7 @@
 Part city race, part interactive tour guide. Racers (solo or teams on their own phones) navigate a city
 completing stops that mix route strategy, observation and lightweight storytelling. Pilot: New York City.
 
-**Status:** Phase 0, architecture and contracts. No application code yet.
+**Status:** Phase 1 in progress (Go backend skeleton).
 
 | Start here | |
 |---|---|

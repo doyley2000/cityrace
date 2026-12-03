@@ -1,0 +1,52 @@
+name: backend
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "contracts/**"
+      - ".github/workflows/backend.yml"
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgis/postgis:16-3.6
+        env:
+          POSTGRES_USER: cityrace
+          POSTGRES_PASSWORD: cityrace
+          POSTGRES_DB: cityrace_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cityrace -d cityrace_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://cityrace:cityrace@localhost:5432/cityrace_test?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Generated code matches contracts/api.yaml
+        run: |
+          go generate ./internal/api
+          git status --porcelain -- . && test -z "$(git status --porcelain -- .)" || { echo "::error::Generated code is stale. Run 'make codegen' and commit the result."; exit 1; }
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+          working-directory: backend
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build -o /dev/null ./cmd/api

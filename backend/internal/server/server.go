@@ -1,0 +1,84 @@
+// Package server assembles the HTTP stack: chi middleware in front of the
+// ogen-generated router (internal/api/gen). Domain handlers are added to
+// Handler as their milestones land (B2 auth, B3 maps, ...).
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/ogen-go/ogen/ogenerrors"
+
+	"github.com/doyley2000/cityrace/backend/internal/api/gen"
+	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
+)
+
+// Pinger is satisfied by *pgxpool.Pool; kept as an interface so handlers test without a DB.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+type Deps struct {
+	Log     *slog.Logger
+	DB      Pinger
+	Version string
+}
+
+// New returns the root HTTP handler.
+func New(d Deps) (http.Handler, error) {
+	api, err := gen.NewServer(&Handler{deps: d}, rejectAllAuth{},
+		gen.WithNotFound(httpx.NotFound),
+		gen.WithMethodNotAllowed(func(w http.ResponseWriter, r *http.Request, _ string) {
+			httpx.MethodNotAllowed(w, r)
+		}),
+		gen.WithErrorHandler(errorHandler(d.Log)),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("build api server: %w", err)
+	}
+
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID)
+	r.Use(middleware.RealIP)
+	r.Use(httpx.RequestLogger(d.Log))
+	r.Use(httpx.Recoverer(d.Log))
+	r.Mount("/", api)
+	return r, nil
+}
+
+// errorHandler renders ogen's decode/validation/security errors as RFC 9457 problems.
+func errorHandler(log *slog.Logger) gen.ErrorHandler {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+		status := ogenerrors.ErrorCode(err)
+		code := "bad_request"
+		var secErr *ogenerrors.SecurityError
+		switch {
+		case errors.As(err, &secErr):
+			status, code = http.StatusUnauthorized, "unauthorized"
+		case status == http.StatusNotImplemented:
+			code = "not_implemented"
+		case status == http.StatusUnsupportedMediaType:
+			code = "unsupported_media_type"
+		case status >= 500:
+			code = "internal"
+			log.ErrorContext(ctx, "handler error", "err", err, "request_id", middleware.GetReqID(ctx))
+		}
+		detail := ""
+		if status < 500 && status != http.StatusUnauthorized {
+			detail = err.Error() // decode/validation messages are safe and help client devs
+		}
+		httpx.WriteProblem(w, r, status, code, detail)
+	}
+}
+
+// rejectAllAuth is the placeholder security handler until B2 adds JWT verification.
+type rejectAllAuth struct{}
+
+func (rejectAllAuth) HandleBearerAuth(ctx context.Context, _ gen.OperationName, _ gen.BearerAuth) (context.Context, error) {
+	return ctx, errors.New("authentication not implemented yet")
+}

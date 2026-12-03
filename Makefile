@@ -4,6 +4,10 @@
 SHELL := /bin/bash
 REDOCLY := npx -y @redocly/cli@1.34.5
 
+# Load .env (if present) so Go targets see DATABASE_URL, TEST_DATABASE_URL, S3_*...
+-include .env
+export
+
 .PHONY: help
 help: ## Show targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
@@ -31,10 +35,15 @@ validate-contracts: ## Validate JSON Schemas, seed maps, realtime examples and n
 	python3 scripts/validate_contracts.py
 
 # ---------------------------------------------------------------- components (filled in by Phase 1 PRs)
-.PHONY: backend-test backend-run web-test ios-test android-test test
-backend-test: ## go vet + go test (needs `make up`)
-	@test -d backend/cmd || { echo "backend not scaffolded yet (PR B1)"; exit 0; }
-	cd backend && go vet ./... && go test -race ./...
+.PHONY: backend-test backend-lint backend-run codegen web-test ios-test android-test test
+backend-test: ## go vet + go test incl. Postgres integration tests (needs `make up` and .env)
+	cd backend && go vet ./... && go test -race -count=1 ./...
+
+backend-lint: ## golangci-lint
+	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+
+codegen: ## Regenerate Go server code from contracts/api.yaml (run after every contract change)
+	cd backend && go generate ./internal/api
 
 backend-run: ## Run API on :8080
 	cd backend && go run ./cmd/api
