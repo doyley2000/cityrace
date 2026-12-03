@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/doyley2000/cityrace/backend/internal/contracttest"
 )
 
 type fakePinger struct{ err error }
@@ -30,7 +32,9 @@ func TestHealth(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h := New(Deps{Log: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: fakePinger{tt.pingErr}, Version: "test"})
 			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+			req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+			h.ServeHTTP(rec, req)
+			contracttest.AssertResponse(t, req, rec)
 
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
@@ -56,4 +60,9 @@ func TestUnknownRouteIsProblem(t *testing.T) {
 	if rec.Code != http.StatusNotFound || rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
+}
+
+func TestRoutesAreInContract(t *testing.T) {
+	h := New(Deps{Log: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: fakePinger{}})
+	contracttest.AssertRoutesInContract(t, h)
 }

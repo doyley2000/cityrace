@@ -37,14 +37,14 @@ cityrace/
 ├── backend/                           [B1..B9]
 │   ├── go.mod
 │   ├── .golangci.yml
-│   ├── oapi-codegen.yaml              generates internal/api/gen
 │   ├── sqlc.yaml
 │   ├── cmd/
 │   │   ├── api/main.go                HTTP + WS server
 │   │   └── seed/main.go               loads docs/seed-maps into DB [B3]
 │   ├── db/migrations/                 goose SQL migrations
 │   └── internal/
-│       ├── api/gen/                   GENERATED (never edit)
+│       ├── contracttest/              validates responses + routes against api.yaml [B1]
+│       ├── server/                    router assembly [B1]
 │       ├── platform/{config,db,s3,httpx,logging,clock}
 │       ├── auth/                      Apple/Google verify, JWT, refresh rotation [B2]
 │       ├── mapdef/                    schema + semantic validation, answer hashing [B3]

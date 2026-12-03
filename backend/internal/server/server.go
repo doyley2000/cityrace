@@ -25,8 +25,8 @@ type Deps struct {
 	Version string
 }
 
-// New returns the root handler.
-func New(d Deps) http.Handler {
+// New returns the root router (a chi.Router so tests can walk its routes).
+func New(d Deps) chi.Router {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)

@@ -40,10 +40,12 @@ Full target tree with every planned package: `docs/architecture/repo-blueprint.m
 1. **Contracts change first, in their own PR.** Any new endpoint, field, enum value, WebSocket message or map
    option lands in `contracts/` *before* (or in a PR that contains only) the implementing code. Implementation
    PRs must not edit `contracts/` except to regenerate examples.
-2. **Generated code is never hand-edited.** Backend server interfaces and models come from `api.yaml` via
-   `oapi-codegen`; web-admin types via `openapi-typescript`; mobile DTOs via `openapi-generator`
-   (Swift / Kotlin) or hand-written with a contract test that round-trips `contracts/examples/*`.
-   Regenerate with `make codegen` (added in B1/W1/I1/A1).
+2. **Every implementation proves conformance to the contract.** Backend handlers are hand-written but every
+   handler test passes its responses through `contracttest.AssertResponse`, and
+   `contracttest.AssertRoutesInContract` fails if the router serves anything `api.yaml` lacks (ADR-0006: Go
+   generators cannot read our OpenAPI 3.1 contract). Web-admin types are generated with `openapi-typescript`;
+   mobile DTOs via `openapi-generator` (Swift / Kotlin) or hand-written with a contract test that round-trips
+   `contracts/examples/*`. Generated code is never hand-edited.
 3. **Versioning.**
    * `map-schema.json` carries `schema_version` (semver). Minor = additive optional fields/enum values only.
      Clients MUST ignore unknown properties in `extensions` and MUST play `fallback_challenge` for unknown
@@ -82,8 +84,9 @@ Full target tree with every planned package: `docs/architecture/repo-blueprint.m
 * Layout: `cmd/api` (main), `internal/<domain>` (auth, maps, bundles, teams, races, sync, scoring,
   leaderboard, realtime, media, movement), `internal/platform/<infra>` (db, s3, config, httpx, logging).
   No `pkg/` unless something is genuinely imported by another module.
-* Router: `chi`. Handlers implement the `oapi-codegen` strict server interface; no hand-rolled routes for
-  contract endpoints.
+* Router: `chi`, routes registered in `internal/server`. Request/response structs live next to their handler and
+  mirror `api.yaml` names exactly; contract tests (see §3.2) are mandatory for every endpoint, including at
+  least one error response.
 * DB: `pgx/v5` + `sqlc`. SQL lives in `internal/<domain>/queries.sql`; migrations in `backend/db/migrations`
   using `goose` (sequential, never edit a merged migration). Geography columns use `geography(Point,4326)`.
 * Errors: wrap with `fmt.Errorf("...: %w", err)`; map to RFC 9457 problems in one place (`httpx`). Never leak

@@ -26,6 +26,3 @@ linters-settings:
     rules:
       - name: exported
         disabled: true
-issues:
-  exclude-dirs:
-    - internal/api/gen
