@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "type": "session.hello",
+  "id": "01938a2e-7c4b-7d1e-9a3f-2b6c8d0e1f20",
+  "ts": "2027-04-18T14:02:11.204Z",
+  "payload": {
+    "race_id": "01938a2a-0000-7000-8000-000000000001",
+    "last_seq": 41,
+    "client": { "platform": "ios", "app_version": "1.0.0 (42)", "device_id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b" }
+  }
+}

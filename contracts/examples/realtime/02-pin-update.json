@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "type": "pin.update",
+  "id": "01938a2e-8d11-7a02-b4c5-6d7e8f901a2b",
+  "ts": "2027-04-18T14:02:16.010Z",
+  "payload": {
+    "lat": 40.75301,
+    "lng": -73.98155,
+    "accuracy_m": 22.5,
+    "heading_deg": 271.0,
+    "speed_mps": 1.3,
+    "activity": "walking",
+    "battery_pct": 64,
+    "captured_at": "2027-04-18T14:02:15.880Z"
+  }
+}

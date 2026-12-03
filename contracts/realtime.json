@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.cityrace.app/realtime/1.0.0/realtime.json",
+  "title": "CityRace Realtime Protocol v1",
+  "description": "WebSocket messages for live team pins and team race progress.\n\nTRANSPORT\n- Obtain a single-use ticket: POST /v1/realtime/tickets (see api.yaml). Tickets expire after 60 s.\n- Connect: wss://{host}/v1/realtime?ticket={ticket} with Sec-WebSocket-Protocol: cityrace.v1\n- One JSON text frame per message, UTF-8, max 8 KiB. Every frame validates against this schema.\n\nSEMANTICS\n- Realtime is BEST-EFFORT and NOT a source of truth. Durable facts (check-ins, answers, penalties, breadcrumbs) travel via POST /v1/races/{raceId}/sync. Server-sent `team.*` events are notifications of state already committed from sync.\n- Pins are ephemeral: kept in memory (latest per member) and fanned out to the team; not persisted. Breadcrumbs for anti-cheat are sent via sync.\n- Client sends `session.hello` first; server replies `session.welcome` then `pin.snapshot`. Any other first frame closes with 4400.\n- Heartbeat: client sends `ping` every `heartbeat_interval_seconds`; server closes idle sockets after 3 missed intervals.\n- Rate limit: `pin.update` no faster than `pin_min_interval_seconds` (from welcome); excess is dropped and an `error` with code `rate_limited` is sent at most once per minute.\n- Ordering: server frames carry a per-team monotonically increasing `seq`. On reconnect, client passes `last_seq` in hello; server replays missed `team.*` events (up to 15 min) or sends `race.state` for a full resync.\n- Unknown `type` values MUST be ignored by both sides (forward compatibility). New types are a minor version bump; changing a payload incompatibly requires cityrace.v2.\n\nCLOSE CODES\n1000 normal | 4400 protocol error | 4401 ticket invalid/expired | 4403 not a member of this race/team | 4404 race not found | 4409 superseded by a newer connection from the same device | 4429 rate limited (hard) | 4500 server error (reconnect with backoff 1s..30s + jitter).",
+  "type": "object",
+  "required": ["v", "type", "id", "ts", "payload"],
+  "properties": {
+    "v": { "const": 1 },
+    "type": { "type": "string" }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/SessionHello" },
+    { "$ref": "#/$defs/PinUpdate" },
+    { "$ref": "#/$defs/PinPause" },
+    { "$ref": "#/$defs/Ping" },
+    { "$ref": "#/$defs/SessionWelcome" },
+    { "$ref": "#/$defs/PinSnapshot" },
+    { "$ref": "#/$defs/PinUpdated" },
+    { "$ref": "#/$defs/MemberPresence" },
+    { "$ref": "#/$defs/TeamCheckinProgress" },
+    { "$ref": "#/$defs/TeamStopUnlocked" },
+    { "$ref": "#/$defs/TeamStopCompleted" },
+    { "$ref": "#/$defs/RaceState" },
+    { "$ref": "#/$defs/MovementNotice" },
+    { "$ref": "#/$defs/Pong" },
+    { "$ref": "#/$defs/Error" }
+  ],
+
+  "$defs": {
+    "Uuid": { "type": "string", "format": "uuid" },
+    "Timestamp": { "type": "string", "format": "date-time" },
+    "Activity": {
+      "description": "Mirrors map-schema.json #/$defs/Activity.",
+      "enum": ["stationary", "walking", "running", "cycling", "automotive", "transit", "unknown"]
+    },
+
+    "Envelope": {
+      "type": "object",
+      "required": ["v", "type", "id", "ts", "payload"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "type": "string" },
+        "id": { "description": "Sender-generated message id (UUIDv7 recommended).", "$ref": "#/$defs/Uuid" },
+        "ts": { "description": "Sender clock time the message was created.", "$ref": "#/$defs/Timestamp" },
+        "ref": { "description": "Id of the message this one answers (welcome->hello, pong->ping, error->offending msg).", "$ref": "#/$defs/Uuid" },
+        "seq": { "description": "Server->client only: per-team monotonic sequence.", "type": "integer", "minimum": 0 },
+        "payload": { "type": "object" }
+      }
+    },
+
+    "Pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lat", "lng", "accuracy_m", "captured_at"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lng": { "type": "number", "minimum": -180, "maximum": 180 },
+        "accuracy_m": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "heading_deg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+        "speed_mps": { "type": "number", "minimum": 0, "maximum": 100 },
+        "activity": { "$ref": "#/$defs/Activity" },
+        "battery_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "captured_at": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+
+    "MemberPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_id", "presence"],
+      "properties": {
+        "user_id": { "$ref": "#/$defs/Uuid" },
+        "display_name": { "type": "string", "maxLength": 40 },
+        "avatar_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "presence": { "$ref": "#/$defs/PresenceState" },
+        "pin": { "oneOf": [{ "$ref": "#/$defs/Pin" }, { "type": "null" }] },
+        "current_stop_id": { "type": "string" },
+        "completed_stop_ids": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "PresenceState": {
+      "description": "`online` = socket open & fresh pin. `stale` = socket open, no pin > 2x interval. `offline` = no socket (likely subway). `paused` = member paused sharing. `inactive` = exceeded team active_member_timeout_seconds; excluded from check-in rule.",
+      "enum": ["online", "stale", "offline", "paused", "inactive"]
+    },
+
+    "SessionHello": {
+      "x-direction": "client->server",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "session.hello" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["race_id", "client"],
+          "properties": {
+            "race_id": { "$ref": "#/$defs/Uuid" },
+            "last_seq": { "type": "integer", "minimum": 0 },
+            "client": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["platform", "app_version", "device_id"],
+              "properties": {
+                "platform": { "enum": ["ios", "android", "web"] },
+                "app_version": { "type": "string", "maxLength": 32 },
+                "device_id": { "description": "Stable per-install id; used for 4409 supersede.", "$ref": "#/$defs/Uuid" }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "PinUpdate": {
+      "x-direction": "client->server",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "pin.update" },
+        "payload": { "$ref": "#/$defs/Pin" }
+      }
+    },
+
+    "PinPause": {
+      "x-direction": "client->server",
+      "description": "Privacy control: stop/resume sharing location with the team. Breadcrumb telemetry continues locally per map rules.",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "pin.pause" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["paused"],
+          "properties": { "paused": { "type": "boolean" } }
+        }
+      }
+    },
+
+    "Ping": {
+      "x-direction": "client->server",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "ping" },
+        "payload": { "type": "object", "additionalProperties": false, "maxProperties": 0 }
+      }
+    },
+
+    "SessionWelcome": {
+      "x-direction": "server->client",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "session.welcome" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["race_id", "user_id", "server_time", "heartbeat_interval_seconds", "pin_min_interval_seconds", "seq"],
+          "properties": {
+            "race_id": { "$ref": "#/$defs/Uuid" },
+            "team_id": { "oneOf": [{ "$ref": "#/$defs/Uuid" }, { "type": "null" }] },
+            "user_id": { "$ref": "#/$defs/Uuid" },
+            "server_time": { "description": "Clients use this to estimate clock skew for display only.", "$ref": "#/$defs/Timestamp" },
+            "heartbeat_interval_seconds": { "type": "integer", "minimum": 5, "maximum": 120 },
+            "pin_min_interval_seconds": { "type": "integer", "minimum": 2, "maximum": 60 },
+            "seq": { "description": "Current team seq; replay of missed events (if any) follows.", "type": "integer", "minimum": 0 },
+            "replay": { "enum": ["none", "events", "full_resync"] }
+          }
+        }
+      }
+    },
+
+    "PinSnapshot": {
+      "x-direction": "server->client",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "pin.snapshot" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["members"],
+          "properties": {
+            "members": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/MemberPin" } }
+          }
+        }
+      }
+    },
+
+    "PinUpdated": {
+      "x-direction": "server->client",
+      "description": "A teammate moved. Never echoed back to the sender.",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "pin.updated" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user_id", "pin"],
+          "properties": {
+            "user_id": { "$ref": "#/$defs/Uuid" },
+            "pin": { "$ref": "#/$defs/Pin" }
+          }
+        }
+      }
+    },
+
+    "MemberPresence": {
+      "x-direction": "server->client",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "member.presence" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user_id", "presence"],
+          "properties": {
+            "user_id": { "$ref": "#/$defs/Uuid" },
+            "presence": { "$ref": "#/$defs/PresenceState" },
+            "last_seen_at": { "$ref": "#/$defs/Timestamp" }
+          }
+        }
+      }
+    },
+
+    "TeamCheckinProgress": {
+      "x-direction": "server->client",
+      "description": "Team check-in rule progress for a stop (e.g. 2 of 3 members here). Sent whenever the satisfied set changes.",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "team.checkin_progress" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stop_id", "rule", "satisfied_user_ids", "waiting_on_user_ids"],
+          "properties": {
+            "stop_id": { "type": "string" },
+            "rule": { "enum": ["all_active_members", "any_member", "quorum"] },
+            "satisfied_user_ids": { "type": "array", "items": { "$ref": "#/$defs/Uuid" }, "uniqueItems": true },
+            "waiting_on_user_ids": { "type": "array", "items": { "$ref": "#/$defs/Uuid" }, "uniqueItems": true },
+            "required_count": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+
+    "TeamStopUnlocked": {
+      "x-direction": "server->client",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "team.stop_unlocked" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stop_id", "unlocked_at", "method"],
+          "properties": {
+            "stop_id": { "type": "string" },
+            "unlocked_at": { "$ref": "#/$defs/Timestamp" },
+            "method": { "enum": ["geofence", "manual", "proximity", "team_rule"] },
+            "by_user_id": { "$ref": "#/$defs/Uuid" }
+          }
+        }
+      }
+    },
+
+    "TeamStopCompleted": {
+      "x-direction": "server->client",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "team.stop_completed" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stop_id", "completed_at", "outcome"],
+          "properties": {
+            "stop_id": { "type": "string" },
+            "completed_at": { "$ref": "#/$defs/Timestamp" },
+            "outcome": { "enum": ["passed", "skipped"] },
+            "by_user_id": { "$ref": "#/$defs/Uuid" },
+            "penalty_seconds": { "type": "integer", "minimum": 0 },
+            "next_stop_id": { "oneOf": [{ "type": "string" }, { "type": "null" }] }
+          }
+        }
+      }
+    },
+
+    "RaceState": {
+      "x-direction": "server->client",
+      "description": "Authoritative snapshot; sent on full resync and on lifecycle changes (started, finished, abandoned, timed_out, disqualified).",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "race.state" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["race_id", "status", "completed_stop_ids", "penalty_seconds"],
+          "properties": {
+            "race_id": { "$ref": "#/$defs/Uuid" },
+            "status": { "enum": ["lobby", "in_progress", "finished", "abandoned", "timed_out"] },
+            "leaderboard_eligible": { "type": "boolean" },
+            "started_at": { "$ref": "#/$defs/Timestamp" },
+            "finished_at": { "$ref": "#/$defs/Timestamp" },
+            "unlocked_stop_ids": { "type": "array", "items": { "type": "string" } },
+            "completed_stop_ids": { "type": "array", "items": { "type": "string" } },
+            "penalty_seconds": { "type": "integer", "minimum": 0 },
+            "bonus_seconds": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+
+    "MovementNotice": {
+      "x-direction": "server->client",
+      "description": "A movement policy rule fired (from synced telemetry). Shown to the whole team.",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "movement.notice" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user_id", "activity", "action"],
+          "properties": {
+            "user_id": { "$ref": "#/$defs/Uuid" },
+            "activity": { "$ref": "#/$defs/Activity" },
+            "action": { "enum": ["warn", "time_penalty", "disqualify_leaderboard"] },
+            "penalty_seconds": { "type": "integer", "minimum": 0 },
+            "occurred_at": { "$ref": "#/$defs/Timestamp" }
+          }
+        }
+      }
+    },
+
+    "Pong": {
+      "x-direction": "server->client",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "pong" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "server_time": { "$ref": "#/$defs/Timestamp" } }
+        }
+      }
+    },
+
+    "Error": {
+      "x-direction": "server->client",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }],
+      "properties": {
+        "type": { "const": "error" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "retryable"],
+          "properties": {
+            "code": { "enum": ["bad_message", "not_in_race", "race_not_active", "rate_limited", "internal"] },
+            "message": { "type": "string", "maxLength": 500 },
+            "retryable": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

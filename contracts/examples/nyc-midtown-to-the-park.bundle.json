@@ -1,0 +1,568 @@
+{
+  "schema_version": "1.0.0",
+  "map": {
+    "id": "nyc-midtown-to-the-park",
+    "version": 1,
+    "kind": "race",
+    "title": {
+      "en-US": "Midtown to the Park"
+    },
+    "summary": {
+      "en-US": "A four-stop sprint from Grand Central's whispering vaults to the Angel of the Waters in Central Park. Subways and buses are fair game. Running is not."
+    },
+    "city": "New York City",
+    "neighborhoods": [
+      "Midtown East",
+      "Midtown",
+      "Central Park"
+    ],
+    "default_locale": "en-US",
+    "timezone": "America/New_York",
+    "difficulty": "easy",
+    "estimated_duration_minutes": 90,
+    "estimated_distance_m": 3400,
+    "bounds": {
+      "sw": {
+        "lat": 40.75,
+        "lng": -73.986
+      },
+      "ne": {
+        "lat": 40.7765,
+        "lng": -73.968
+      }
+    },
+    "cover_asset_id": "cover-midtown-skyline",
+    "tags": [
+      "pilot",
+      "midtown",
+      "central-park",
+      "landmarks"
+    ],
+    "availability": {
+      "local_hours": {
+        "from": "08:00",
+        "to": "18:00"
+      }
+    },
+    "safety_notes": {
+      "en-US": "Stay on sidewalks, obey crossing signals, and keep to park paths. Never enter a roadway to reach a stop."
+    }
+  },
+  "route": {
+    "mode": "linear",
+    "reveal": "next_only"
+  },
+  "rules": {
+    "allow_remote_start": false,
+    "scoring": {
+      "time_limit_seconds": 14400,
+      "hint_penalty_seconds": 120,
+      "wrong_answer_penalty_seconds": 30,
+      "skip_penalty_seconds": 600,
+      "manual_checkin_penalty_seconds": 60,
+      "allow_skip": true,
+      "max_skips": 1,
+      "leaderboard": {
+        "enabled": true,
+        "separate_solo_and_team": true,
+        "tie_breaker": "fewest_penalties"
+      }
+    },
+    "verification": {
+      "geofence_radius_m": 60,
+      "accuracy_slack_factor": 0.5,
+      "max_accuracy_slack_m": 40,
+      "dwell_seconds": 5,
+      "manual_checkin": {
+        "enabled": true,
+        "max_distance_m": 300,
+        "lookback_seconds": 120,
+        "require_photo": false
+      }
+    },
+    "team": {
+      "allow_solo": true,
+      "min_size": 1,
+      "max_size": 6,
+      "checkin_rule": "all_active_members",
+      "proximity_radius_m": 100,
+      "active_member_timeout_seconds": 600,
+      "challenge_answered_by": "any_member",
+      "live_pins": {
+        "enabled": true,
+        "min_interval_seconds": 5
+      }
+    },
+    "movement": {
+      "public_transit_allowed": true,
+      "rules": [
+        {
+          "activity": "running",
+          "action": "time_penalty",
+          "min_confidence": "medium",
+          "min_duration_seconds": 45,
+          "min_speed_mps": 2.8,
+          "penalty_seconds": 120,
+          "max_occurrences_before_escalation": 5,
+          "escalate_to": "disqualify_leaderboard"
+        },
+        {
+          "activity": "cycling",
+          "action": "disqualify_leaderboard",
+          "min_confidence": "high",
+          "min_duration_seconds": 120
+        },
+        {
+          "activity": "automotive",
+          "action": "warn",
+          "min_confidence": "high",
+          "min_duration_seconds": 120
+        }
+      ]
+    },
+    "telemetry": {
+      "breadcrumb_interval_seconds": 10,
+      "breadcrumb_min_distance_m": 15,
+      "record_motion_activity": true,
+      "retain_days": 90
+    },
+    "media": {
+      "photo_max_long_edge_px": 1920,
+      "photo_jpeg_quality": 0.8,
+      "upload_on_cellular": true,
+      "highlight_reel": {
+        "enabled": false
+      }
+    }
+  },
+  "assets": [
+    {
+      "id": "cover-midtown-skyline",
+      "kind": "image",
+      "mime_type": "image/jpeg",
+      "required_offline": true,
+      "alt_text": {
+        "en-US": "Midtown Manhattan skyline seen from the south end of Central Park."
+      },
+      "uri": "https://assets.example.invalid/maps/nyc-midtown-to-the-park/cover.jpg?X-Amz-Expires=86400"
+    },
+    {
+      "id": "audio-grand-central-intro",
+      "kind": "audio",
+      "mime_type": "audio/mp4",
+      "duration_seconds": 75,
+      "required_offline": true,
+      "transcript": {
+        "en-US": "Welcome to Grand Central Terminal, opened in 1913. Look up: the turquoise ceiling shows the winter zodiac, painted backwards. Some say it is the view from outside the heavens. Your first challenge is right in front of you at the information booth."
+      },
+      "uri": "https://assets.example.invalid/maps/nyc-midtown-to-the-park/audio/grand-central-intro.m4a?X-Amz-Expires=86400"
+    },
+    {
+      "id": "audio-bethesda-story",
+      "kind": "audio",
+      "mime_type": "audio/mp4",
+      "duration_seconds": 60,
+      "required_offline": true,
+      "transcript": {
+        "en-US": "The Angel of the Waters was sculpted by Emma Stebbins and dedicated in 1873. It was the first major public artwork in New York City commissioned from a woman."
+      },
+      "uri": "https://assets.example.invalid/maps/nyc-midtown-to-the-park/audio/bethesda-story.m4a?X-Amz-Expires=86400"
+    },
+    {
+      "id": "atlas-reference",
+      "kind": "image",
+      "mime_type": "image/jpeg",
+      "required_offline": true,
+      "alt_text": {
+        "en-US": "Bronze Atlas statue holding the heavens on his shoulders."
+      },
+      "uri": "https://assets.example.invalid/maps/nyc-midtown-to-the-park/atlas-reference.jpg?X-Amz-Expires=86400"
+    },
+    {
+      "id": "char-angel-model",
+      "kind": "model_3d",
+      "mime_type": "model/gltf-binary",
+      "required_offline": false,
+      "uri": "https://assets.example.invalid/characters/angel-guide/model.glb?X-Amz-Expires=86400"
+    },
+    {
+      "id": "char-angel-script",
+      "kind": "character_script",
+      "mime_type": "application/json",
+      "required_offline": false,
+      "uri": "https://assets.example.invalid/characters/angel-guide/bethesda-script.json?X-Amz-Expires=86400"
+    }
+  ],
+  "start": {
+    "label": {
+      "en-US": "Grand Central Terminal, 42nd St & Park Ave entrance"
+    },
+    "location": {
+      "lat": 40.75235,
+      "lng": -73.97745
+    },
+    "radius_m": 120,
+    "cards": [
+      {
+        "type": "text",
+        "heading": {
+          "en-US": "Ready?"
+        },
+        "body": {
+          "en-US": "The clock starts when your team taps Start. Download complete: you can play the whole race offline."
+        }
+      }
+    ]
+  },
+  "stops": [
+    {
+      "id": "grand-central-clock",
+      "title": {
+        "en-US": "The Information Booth Clock"
+      },
+      "location": {
+        "lat": 40.75272,
+        "lng": -73.97722
+      },
+      "address": "89 E 42nd St, Main Concourse",
+      "approach_clue": {
+        "en-US": "Start where a million commuters ask the same question: \"Which track?\" Meet under the most famous clock in the terminal."
+      },
+      "geofence": {
+        "shape": "circle",
+        "radius_m": 75,
+        "dwell_seconds": 3,
+        "manual_checkin": {
+          "enabled": true,
+          "max_distance_m": 250,
+          "lookback_seconds": 180
+        }
+      },
+      "arrival_cards": [
+        {
+          "type": "audio",
+          "heading": {
+            "en-US": "Listen: a ceiling full of backwards stars"
+          },
+          "asset_id": "audio-grand-central-intro",
+          "autoplay": false
+        }
+      ],
+      "challenge": {
+        "type": "question",
+        "prompt": {
+          "en-US": "Count them: how many clock faces does the brass clock on top of the information booth have?"
+        },
+        "answer_format": "numeric",
+        "answer": {
+          "numeric_tolerance": 0,
+          "accepted_answer_hashes": [
+            "238faf67c32164256f7878b25efe9508413054ef1723d1e61d2d7e3238b351ad",
+            "71cab457fd706a237f1afeb635d0236df77d082d88a17cac56677305c377e132"
+          ],
+          "salt": "139d4ed4a995321d2dd7a7ab"
+        },
+        "max_attempts": 3
+      },
+      "completion_cards": [
+        {
+          "type": "text",
+          "body": {
+            "en-US": "Each face is made of opal. Collectors have estimated the clock is worth millions of dollars."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "text": {
+            "en-US": "Walk all the way around the booth before you answer."
+          },
+          "applies_to": "challenge",
+          "penalty_seconds": 60
+        }
+      ]
+    },
+    {
+      "id": "nypl-lions",
+      "title": {
+        "en-US": "The Library Lions"
+      },
+      "location": {
+        "lat": 40.7531,
+        "lng": -73.9817
+      },
+      "address": "476 5th Ave (Stephen A. Schwarzman Building steps)",
+      "approach_clue": {
+        "en-US": "Head west on 42nd to a marble palace of books. Two stone guardians have watched Fifth Avenue since 1911."
+      },
+      "geofence": {
+        "shape": "circle",
+        "radius_m": 60
+      },
+      "arrival_cards": [
+        {
+          "type": "text",
+          "heading": {
+            "en-US": "Guardians of the stacks"
+          },
+          "body": {
+            "en-US": "The lions were carved from pink Tennessee marble by the Piccirilli Brothers, the same studio that carved the Lincoln Memorial statue."
+          }
+        }
+      ],
+      "challenge": {
+        "type": "question",
+        "prompt": {
+          "en-US": "During the Great Depression, Mayor La Guardia renamed the lions for the qualities New Yorkers would need. What are their names?"
+        },
+        "answer_format": "multiple_choice",
+        "choices": [
+          {
+            "id": "patience-fortitude",
+            "label": {
+              "en-US": "Patience and Fortitude"
+            }
+          },
+          {
+            "id": "truth-beauty",
+            "label": {
+              "en-US": "Truth and Beauty"
+            }
+          },
+          {
+            "id": "courage-wisdom",
+            "label": {
+              "en-US": "Courage and Wisdom"
+            }
+          },
+          {
+            "id": "astor-lenox",
+            "label": {
+              "en-US": "Astor and Lenox"
+            }
+          }
+        ],
+        "answer": {
+          "accepted_answer_hashes": [
+            "e5df7946ab55cd5608aae9dfa999f32eb179bdd13caa7b613d0af66c076fa8cc"
+          ],
+          "salt": "dddd5357384285f3768557d3"
+        },
+        "max_attempts": 2
+      },
+      "completion_cards": [
+        {
+          "type": "text",
+          "body": {
+            "en-US": "Before La Guardia, they were nicknamed Leo Astor and Leo Lenox after the library's founders. Patience sits south, Fortitude north."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "text": {
+            "en-US": "Patience is a virtue."
+          },
+          "applies_to": "challenge"
+        }
+      ]
+    },
+    {
+      "id": "atlas-rockefeller",
+      "title": {
+        "en-US": "Atlas Holds the Heavens"
+      },
+      "location": {
+        "lat": 40.75898,
+        "lng": -73.97738
+      },
+      "address": "630 5th Ave (International Building courtyard)",
+      "approach_clue": {
+        "en-US": "Go north up Fifth. Opposite a great Gothic cathedral, a bronze Titan shoulders the sky in an Art Deco courtyard."
+      },
+      "geofence": {
+        "shape": "circle",
+        "radius_m": 70,
+        "manual_checkin": {
+          "enabled": true,
+          "max_distance_m": 300,
+          "lookback_seconds": 120,
+          "require_photo": true
+        }
+      },
+      "challenge": {
+        "type": "photo",
+        "prompt": {
+          "en-US": "Strike Atlas's pose with the statue behind you. Whole team in frame if you're racing together!"
+        },
+        "subject": "atlas-statue-rockefeller-center",
+        "reference_asset_id": "atlas-reference",
+        "camera": "either",
+        "require_team_in_frame": true,
+        "review": "post_race_review"
+      },
+      "completion_cards": [
+        {
+          "type": "text",
+          "body": {
+            "en-US": "Atlas was created by Lee Lawrie and Rene Paul Chambellan and installed in 1937. He stands 45 feet tall including his pedestal."
+          }
+        }
+      ],
+      "video_triggers": [
+        {
+          "event": "challenge_complete",
+          "clip_seconds": 4,
+          "camera": "front",
+          "capture_mode": "prompted",
+          "priority": 6,
+          "prompt": {
+            "en-US": "Give us your best Titan roar!"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bethesda-angel",
+      "title": {
+        "en-US": "Angel of the Waters"
+      },
+      "location": {
+        "lat": 40.77396,
+        "lng": -73.97085
+      },
+      "address": "Bethesda Terrace, Central Park (mid-park at 72nd St)",
+      "approach_clue": {
+        "en-US": "Final leg: enter the park and find the terrace where a winged angel blesses a fountain. Take the subway, take the bus, but do not run."
+      },
+      "geofence": {
+        "shape": "polygon",
+        "polygon": [
+          {
+            "lat": 40.7745,
+            "lng": -73.9716
+          },
+          {
+            "lat": 40.7745,
+            "lng": -73.97
+          },
+          {
+            "lat": 40.7733,
+            "lng": -73.97
+          },
+          {
+            "lat": 40.7733,
+            "lng": -73.9716
+          },
+          {
+            "lat": 40.7745,
+            "lng": -73.9716
+          }
+        ],
+        "dwell_seconds": 5
+      },
+      "arrival_cards": [
+        {
+          "type": "audio",
+          "heading": {
+            "en-US": "The angel's story"
+          },
+          "asset_id": "audio-bethesda-story"
+        }
+      ],
+      "challenge": {
+        "type": "clue_deduction",
+        "prompt": {
+          "en-US": "The angel celebrates the water that saved the city. Use the clues to name the system that first brought it here."
+        },
+        "clues": [
+          {
+            "en-US": "Fresh water first flowed into Manhattan through it in 1842, ending decades of cholera and fire."
+          },
+          {
+            "en-US": "Look at the lily the angel holds: a symbol of purity, like the water she blesses."
+          },
+          {
+            "en-US": "It shares its name with a river and a reservoir in Westchester County."
+          }
+        ],
+        "answer": {
+          "accepted_answer_hashes": [
+            "160d086ec55a18032d984a3fa9cf21d92fdb19077801d8909dd859f516bfcce1",
+            "1735b12d3c9a4d2af4f74b55915a2cea210c5d83202932b1835ee0fdc8ec775b",
+            "b9c43c1aa5e07f10d38a68e57015f79555a55b6ec871d5ef27526346a97bd980"
+          ],
+          "salt": "c603bcb839aeda84f168e1f6"
+        },
+        "max_attempts": 0
+      },
+      "completion_cards": [
+        {
+          "type": "text",
+          "heading": {
+            "en-US": "You made it!"
+          },
+          "body": {
+            "en-US": "The Croton Aqueduct carried water 41 miles to the city. Stop your clock: you've finished Midtown to the Park."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "text": {
+            "en-US": "Search the terrace arcade for a plaque about the fountain's dedication."
+          },
+          "applies_to": "challenge"
+        },
+        {
+          "text": {
+            "en-US": "It starts with C."
+          },
+          "applies_to": "challenge",
+          "penalty_seconds": 240
+        }
+      ],
+      "ar_anchor": {
+        "anchor_type": "terrain",
+        "location": {
+          "lat": 40.7739,
+          "lng": -73.9708
+        },
+        "altitude_m": 8.5,
+        "altitude_mode": "terrain_relative",
+        "heading_deg": 180,
+        "scale": 1.0,
+        "min_vps_accuracy_m": 3,
+        "activation_radius_m": 40,
+        "character": {
+          "character_id": "angel-guide",
+          "model_asset_id": "char-angel-model",
+          "script_asset_id": "char-angel-script",
+          "voice_asset_id": "audio-bethesda-story",
+          "trigger": "on_unlock"
+        },
+        "fallback": "show_cards"
+      },
+      "video_triggers": [
+        {
+          "event": "stop_arrival",
+          "clip_seconds": 5,
+          "pre_roll_seconds": 2,
+          "camera": "back",
+          "capture_mode": "auto",
+          "priority": 8
+        },
+        {
+          "event": "race_finish",
+          "clip_seconds": 6,
+          "camera": "front",
+          "capture_mode": "prompted",
+          "priority": 10,
+          "prompt": {
+            "en-US": "Victory selfie video!"
+          }
+        }
+      ]
+    }
+  ]
+}

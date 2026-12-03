@@ -1,0 +1,11 @@
+# Lint config for contracts/api.yaml (run: make lint-contracts).
+# Per-path exceptions live in .redocly.lint-ignore.yaml (WebSocket 101 upgrade; healthz has only 5xx).
+extends:
+  - recommended
+rules:
+  no-server-example.com: off   # localhost server entry is intentional for local dev
+  operation-4xx-response: error
+  info-license-url: off
+apis:
+  cityrace@v1:
+    root: contracts/api.yaml

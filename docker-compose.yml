@@ -1,0 +1,62 @@
+# Local development dependencies for CityRace.
+#   make up      -> start Postgres/PostGIS + MinIO and create buckets
+#   make down    -> stop (data kept in named volumes)
+#   make reset   -> stop and delete the local volumes
+#
+# The Go API itself runs on the host (`make backend-run`) for fast iteration.
+#
+# NOTE ON MINIO: upstream MinIO stopped publishing community Docker images in late 2025
+# and archived the community repo. We use Chainguard's maintained free MinIO build.
+# Production uses S3 or Cloudflare R2; backend code talks plain S3 API, so this
+# service can be swapped (Garage, SeaweedFS) without code changes. See ADR-0005.
+
+name: cityrace
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.6
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cityrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cityrace}
+      POSTGRES_DB: ${POSTGRES_DB:-cityrace}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/local/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    image: chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-cityrace}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-cityrace-dev-secret}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"     # S3 API
+      - "${MINIO_CONSOLE_PORT:-9001}:9001" # web console
+    volumes:
+      - miniodata:/data
+    restart: unless-stopped
+
+  minio-init:
+    # -dev variant includes a shell for the bucket bootstrap script.
+    image: chainguard/minio-client:latest-dev
+    depends_on:
+      - minio
+    entrypoint: ["/bin/sh", "/init/create-buckets.sh"]
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-cityrace}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-cityrace-dev-secret}
+    volumes:
+      - ./infra/local/minio-init:/init:ro
+    restart: "no"
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "type": "pin.snapshot",
+  "id": "01938a2e-7c4c-7000-8000-aaaaaaaaaaaa",
+  "ts": "2027-04-18T14:02:11.300Z",
+  "ref": "01938a2e-7c4b-7d1e-9a3f-2b6c8d0e1f20",
+  "seq": 41,
+  "payload": {
+    "members": [
+      {
+        "user_id": "0b6e1c3a-1111-4a2b-9c3d-4e5f6a7b8c9d",
+        "display_name": "Chris",
+        "avatar_color": "#E4572E",
+        "presence": "online",
+        "pin": { "lat": 40.75298, "lng": -73.98160, "accuracy_m": 18, "captured_at": "2027-04-18T14:02:09.000Z" },
+        "current_stop_id": "nypl-lions",
+        "completed_stop_ids": ["grand-central-clock"]
+      },
+      {
+        "user_id": "0b6e1c3a-3333-4a2b-9c3d-4e5f6a7b8c9d",
+        "display_name": "Sam",
+        "presence": "offline",
+        "pin": null,
+        "completed_stop_ids": ["grand-central-clock"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+# Contract, ADR and CLAUDE.md changes need review from BOTH developers.
+# TODO(dev2): append the second developer's GitHub handle to each line once they join.
+/contracts/        @doyley2000
+/docs/adr/         @doyley2000
+/CLAUDE.md         @doyley2000
