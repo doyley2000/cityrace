@@ -72,15 +72,12 @@ func TestFallbackResponsesAreProblems(t *testing.T) {
 		{"unknown route", http.MethodGet, "/v1/nope", "", http.StatusNotFound, "not_found"},
 		{"wrong method", http.MethodDelete, "/healthz", "", http.StatusMethodNotAllowed, "method_not_allowed"},
 		{"secured op without token", http.MethodGet, "/v1/me", "", http.StatusUnauthorized, "unauthorized"},
-		{"auth not built yet", http.MethodGet, "/v1/me", "Bearer x", http.StatusUnauthorized, "unauthorized"},
-		{"unimplemented public op", http.MethodPost, "/v1/auth/refresh", "", http.StatusNotImplemented, "not_implemented"},
+		{"invalid bearer token", http.MethodGet, "/v1/me", "Bearer x", http.StatusUnauthorized, "unauthorized"},
+		{"unimplemented public op", http.MethodGet, "/v1/realtime?ticket=abc", "", http.StatusNotImplemented, "not_implemented"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var body io.Reader
-			if tt.method == http.MethodPost {
-				body = strings.NewReader(`{"refresh_token":"abc"}`)
-			}
 			req := httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, body)
 			if body != nil {
 				req.Header.Set("Content-Type", "application/json")
