@@ -1,0 +1,243 @@
+{
+  "description": "Answer normalisation vectors. Spec: scripts/reference_impl.py normalize(); map-schema.json #/$defs/AnswerSpec.",
+  "normalize": [
+    {
+      "input": "Croton",
+      "strip_articles": true,
+      "expected": "croton",
+      "note": "simple word"
+    },
+    {
+      "input": "  croton   aqueduct ",
+      "strip_articles": true,
+      "expected": "croton aqueduct",
+      "note": "trim and collapse spaces"
+    },
+    {
+      "input": "The Croton Aqueduct",
+      "strip_articles": true,
+      "expected": "croton aqueduct",
+      "note": "leading article stripped"
+    },
+    {
+      "input": "The Croton Aqueduct",
+      "strip_articles": false,
+      "expected": "the croton aqueduct",
+      "note": "article kept when strip_articles=false"
+    },
+    {
+      "input": "the the",
+      "strip_articles": true,
+      "expected": "the",
+      "note": "only ONE leading article removed"
+    },
+    {
+      "input": "Theodore",
+      "strip_articles": true,
+      "expected": "theodore",
+      "note": "article must be a whole word"
+    },
+    {
+      "input": "An Apple",
+      "strip_articles": true,
+      "expected": "apple",
+      "note": "'an' article"
+    },
+    {
+      "input": "a",
+      "strip_articles": true,
+      "expected": "a",
+      "note": "lone article is not followed by a space, so kept"
+    },
+    {
+      "input": "Old-Croton",
+      "strip_articles": true,
+      "expected": "old croton",
+      "note": "ASCII hyphen becomes a space"
+    },
+    {
+      "input": "Old—Croton",
+      "strip_articles": true,
+      "expected": "old croton",
+      "note": "em dash becomes a space"
+    },
+    {
+      "input": "Patience’s",
+      "strip_articles": true,
+      "expected": "patiences",
+      "note": "smart apostrophe (iOS default) removed"
+    },
+    {
+      "input": "Patience's",
+      "strip_articles": true,
+      "expected": "patiences",
+      "note": "ASCII apostrophe removed: equals the smart-quote case"
+    },
+    {
+      "input": "“Fortitude!”",
+      "strip_articles": true,
+      "expected": "fortitude",
+      "note": "smart double quotes and ! removed"
+    },
+    {
+      "input": "Fortitude.",
+      "strip_articles": true,
+      "expected": "fortitude",
+      "note": "trailing period removed"
+    },
+    {
+      "input": "St. Patrick's",
+      "strip_articles": true,
+      "expected": "st patricks",
+      "note": "period and apostrophe removed"
+    },
+    {
+      "input": "Café",
+      "strip_articles": true,
+      "expected": "café",
+      "note": "accents are KEPT (NFKC does not strip them)"
+    },
+    {
+      "input": "CAFÉ",
+      "strip_articles": true,
+      "expected": "café",
+      "note": "combining accent composed by NFKC to match precomposed"
+    },
+    {
+      "input": "ＣＲＯＴＯＮ",
+      "strip_articles": true,
+      "expected": "croton",
+      "note": "full-width letters folded by NFKC"
+    },
+    {
+      "input": "Ⅳ",
+      "strip_articles": true,
+      "expected": "iv",
+      "note": "Roman numeral IV folded to 'iv' by NFKC"
+    },
+    {
+      "input": "4",
+      "strip_articles": true,
+      "expected": "4",
+      "note": "digit"
+    },
+    {
+      "input": "Four",
+      "strip_articles": true,
+      "expected": "four",
+      "note": "number word is a different answer than the digit"
+    },
+    {
+      "input": "Patience\tand\nFortitude",
+      "strip_articles": true,
+      "expected": "patience and fortitude",
+      "note": "tabs and newlines are whitespace"
+    },
+    {
+      "input": "(Atlas)",
+      "strip_articles": true,
+      "expected": "atlas",
+      "note": "parentheses removed"
+    },
+    {
+      "input": "",
+      "strip_articles": true,
+      "expected": "",
+      "note": "empty input"
+    },
+    {
+      "input": "!!!",
+      "strip_articles": true,
+      "expected": "",
+      "note": "punctuation only normalises to empty"
+    }
+  ],
+  "hash": [
+    {
+      "salt": "k3Jf9QzX0pLm2Vw8",
+      "answer": "Croton",
+      "strip_articles": true,
+      "expected_sha256": "372d4d5ffba968f4937843584f101a9cd59acbb3e78b38103e22157bbcd18f5c"
+    },
+    {
+      "salt": "k3Jf9QzX0pLm2Vw8",
+      "answer": "  the CROTON. ",
+      "strip_articles": true,
+      "expected_sha256": "372d4d5ffba968f4937843584f101a9cd59acbb3e78b38103e22157bbcd18f5c"
+    },
+    {
+      "salt": "k3Jf9QzX0pLm2Vw8",
+      "answer": "croton aqueduct",
+      "strip_articles": true,
+      "expected_sha256": "1c0ec57162d4e63b3f07ad39a64ce635207714e6fa53a32fc5e588737ac0e44a"
+    },
+    {
+      "salt": "Zq81_aYb-77TtRrPp",
+      "answer": "patience-fortitude",
+      "strip_articles": true,
+      "expected_sha256": "b415228f9bd5f4c02896f95609b0c20a31bf50796988f49875f3dd05c9727b9f"
+    },
+    {
+      "salt": "Zq81_aYb-77TtRrPp",
+      "answer": "Café",
+      "strip_articles": true,
+      "expected_sha256": "2fe4cce36fa03838d60ea650223a6879c5f40e29c69dbaee4c3292224d9b7294"
+    }
+  ],
+  "numeric": [
+    {
+      "input": "4",
+      "expected_value": 4,
+      "tolerance": 0,
+      "expected_match": true
+    },
+    {
+      "input": "four",
+      "expected_value": 4,
+      "tolerance": 0,
+      "expected_match": false
+    },
+    {
+      "input": " 4. ",
+      "expected_value": 4,
+      "tolerance": 0,
+      "expected_match": true
+    },
+    {
+      "input": "4.0",
+      "expected_value": 4,
+      "tolerance": 0,
+      "expected_match": true
+    },
+    {
+      "input": "3.9",
+      "expected_value": 4,
+      "tolerance": 0.1,
+      "expected_match": true
+    },
+    {
+      "input": "3.8",
+      "expected_value": 4,
+      "tolerance": 0.1,
+      "expected_match": false
+    },
+    {
+      "input": "-12",
+      "expected_value": -12,
+      "tolerance": 0,
+      "expected_match": true
+    },
+    {
+      "input": "1,000",
+      "expected_value": 1000,
+      "tolerance": 0,
+      "expected_match": true
+    },
+    {
+      "input": "1e3",
+      "expected_value": 1000,
+      "tolerance": 0,
+      "expected_match": false
+    }
+  ]
+}

@@ -8,6 +8,7 @@ Checks:
   4. The bundle transform (plaintext answers -> salted hashes) produces a document that
      still validates (bundle form), and is written to contracts/examples/ for client devs.
   5. contracts/examples/realtime/*.json validate against realtime.json.
+  6. Shared vectors (answer normalisation, geofence) match scripts/reference_impl.py.
 
 Usage: python3 scripts/validate_contracts.py   (requires: pip install jsonschema)
 OpenAPI is linted separately: npx @redocly/cli lint contracts/api.yaml
@@ -17,13 +18,14 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import re
+import math
 import sys
-import unicodedata
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 from jsonschema.validators import validator_for
+
+import reference_impl as ref
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTRACTS = ROOT / "contracts"
@@ -126,24 +128,10 @@ def semantic_checks(doc: dict, label: str) -> None:
                 need_asset(ar["image_target_asset_id"], f"{where}.ar_anchor")
 
 
-# ---------- bundle transform (reference implementation of AnswerSpec normalisation) ----------
-
-_PUNCT = re.compile(r"[.,!?'\"\-]")
-_WS = re.compile(r"\s+")
-_ARTICLES = re.compile(r"^(a|an|the)\s+")
-
-
-def normalize(answer: str, strip_articles: bool) -> str:
-    s = unicodedata.normalize("NFKC", answer).lower().strip()
-    s = _PUNCT.sub("", s)
-    s = _WS.sub(" ", s).strip()
-    if strip_articles:
-        s = _ARTICLES.sub("", s)
-    return s
-
+# ---------- bundle transform (normalisation lives in reference_impl.py) ----------
 
 def answer_hash(salt: str, answer: str, strip_articles: bool) -> str:
-    return hashlib.sha256((salt + normalize(answer, strip_articles)).encode()).hexdigest()
+    return ref.answer_hash(salt, answer, strip_articles)
 
 
 def to_bundle(doc: dict) -> dict:
@@ -168,6 +156,55 @@ def _hash_challenge(ch: dict, stop_id: str) -> None:
         spec["salt"] = salt
     if fb := ch.get("fallback_challenge"):
         _hash_challenge(fb, stop_id)
+
+
+# ---------- shared vectors ----------
+
+def _close(a, b, tol: float) -> bool:
+    if a is None or b is None:
+        return a is b
+    return math.isclose(a, b, abs_tol=tol)
+
+
+def check_vectors() -> None:
+    p = EXAMPLES / "answer-normalization-vectors.json"
+    v = load(p)
+    for c in v["normalize"]:
+        got = ref.normalize(c["input"], c["strip_articles"])
+        if got != c["expected"]:
+            fail(f"{p.name}: normalize({c['input']!r}) = {got!r}, vector says {c['expected']!r}")
+    for c in v["hash"]:
+        if ref.answer_hash(c["salt"], c["answer"], c["strip_articles"]) != c["expected_sha256"]:
+            fail(f"{p.name}: hash mismatch for {c['answer']!r}")
+    for c in v["numeric"]:
+        if ref.numeric_match(c["input"], c["expected_value"], c["tolerance"]) != c["expected_match"]:
+            fail(f"{p.name}: numeric_match({c['input']!r}) mismatch")
+    print(f"ok   vectors {p.relative_to(ROOT)}  ({len(v['normalize'])} normalize, {len(v['hash'])} hash, {len(v['numeric'])} numeric)")
+
+    p = EXAMPLES / "geofence-vectors.json"
+    g = load(p)
+    tol, f, m = g["tolerance_m"], g["accuracy_slack_factor"], g["max_accuracy_slack_m"]
+    n = 0
+    for c in g["circle"]:
+        got = ref.circle_check(c["centre"], c["radius_m"], c["fix"], f, m)
+        n += 1
+        exp = c["expected"]
+        if got["inside"] != exp["inside"] or not _close(got["distance_m"], exp["distance_m"], tol) \
+                or not _close(got["effective_radius_m"], exp["effective_radius_m"], tol):
+            fail(f"{p.name}: circle '{c['note']}' got {got}")
+    for c in g["polygon"]:
+        got = ref.polygon_check(c["ring"], c["fix"], f, m)
+        n += 1
+        exp = c["expected"]
+        if got["inside"] != exp["inside"] or got["inside_ring"] != exp["inside_ring"] \
+                or not _close(got["distance_to_edge_m"], exp["distance_to_edge_m"], tol):
+            fail(f"{p.name}: polygon '{c['note']}' got {got}")
+    for c in g["manual_checkin"]:
+        got = ref.manual_checkin_allowed(c["stop"], c["fixes"], c["now_ms"], c["max_distance_m"], c["lookback_seconds"])
+        n += 1
+        if got["allowed"] != c["expected"]["allowed"] or not _close(got["best_distance_m"], c["expected"]["best_distance_m"], tol):
+            fail(f"{p.name}: manual_checkin '{c['note']}' got {got}")
+    print(f"ok   vectors {p.relative_to(ROOT)}  ({n} cases)")
 
 
 def main() -> int:
@@ -203,6 +240,8 @@ def main() -> int:
             fail(f"{label}: expected validation failure but document was accepted")
         else:
             print(f"ok   reject  {label}")
+
+    check_vectors()
 
     if errors:
         print("\nFAILED:", file=sys.stderr)
