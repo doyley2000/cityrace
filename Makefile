@@ -1,0 +1,54 @@
+# CityRace monorepo task runner. `make help` lists targets.
+# Component targets are stubs until their Phase 1 PRs land; each PR fills in its own block.
+
+SHELL := /bin/bash
+REDOCLY := npx -y @redocly/cli@1.34.5
+
+.PHONY: help
+help: ## Show targets
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
+
+# ---------------------------------------------------------------- local infra
+.PHONY: up down reset
+up: ## Start Postgres/PostGIS + MinIO (and create buckets)
+	docker compose up -d
+	@echo "Postgres: localhost:5432  MinIO S3: localhost:9000  MinIO console: http://localhost:9001"
+
+down: ## Stop local infra (keeps data)
+	docker compose down
+
+reset: ## Stop local infra and DELETE local volumes
+	docker compose down -v
+
+# ---------------------------------------------------------------- contracts
+.PHONY: contracts lint-contracts validate-contracts
+contracts: lint-contracts validate-contracts ## Lint + validate every contract (run before any PR touching /contracts)
+
+lint-contracts: ## Lint OpenAPI with Redocly
+	$(REDOCLY) lint
+
+validate-contracts: ## Validate JSON Schemas, seed maps, realtime examples and negative fixtures
+	python3 scripts/validate_contracts.py
+
+# ---------------------------------------------------------------- components (filled in by Phase 1 PRs)
+.PHONY: backend-test backend-run web-test ios-test android-test test
+backend-test: ## go vet + go test (needs `make up`)
+	@test -d backend/cmd || { echo "backend not scaffolded yet (PR B1)"; exit 0; }
+	cd backend && go vet ./... && go test -race ./...
+
+backend-run: ## Run API on :8080
+	cd backend && go run ./cmd/api
+
+web-test: ## Typecheck, lint, unit tests for web-admin
+	@test -f web-admin/package.json || { echo "web-admin not scaffolded yet (PR W1)"; exit 0; }
+	cd web-admin && npm ci && npm run typecheck && npm run lint && npm test -- --run
+
+ios-test: ## Unit tests on iOS simulator (macOS only)
+	@test -d ios/CityRace.xcodeproj || { echo "ios not scaffolded yet (PR I1)"; exit 0; }
+	xcodebuild test -project ios/CityRace.xcodeproj -scheme CityRace -destination 'platform=iOS Simulator,name=iPhone 16' -quiet
+
+android-test: ## Unit tests + lint for Android
+	@test -f android/settings.gradle.kts || { echo "android not scaffolded yet (PR A1)"; exit 0; }
+	cd android && ./gradlew testDebugUnitTest lintDebug ktlintCheck
+
+test: contracts backend-test web-test ## Everything runnable on Linux CI

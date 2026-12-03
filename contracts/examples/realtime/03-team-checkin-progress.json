@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "type": "team.checkin_progress",
+  "id": "01938a2e-9f00-7b11-8c22-3d4e5f6a7b8c",
+  "ts": "2027-04-18T14:02:16.150Z",
+  "seq": 42,
+  "payload": {
+    "stop_id": "nypl-lions",
+    "rule": "all_active_members",
+    "satisfied_user_ids": ["0b6e1c3a-1111-4a2b-9c3d-4e5f6a7b8c9d", "0b6e1c3a-2222-4a2b-9c3d-4e5f6a7b8c9d"],
+    "waiting_on_user_ids": ["0b6e1c3a-3333-4a2b-9c3d-4e5f6a7b8c9d"],
+    "required_count": 3
+  }
+}

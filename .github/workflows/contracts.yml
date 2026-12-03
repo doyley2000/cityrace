@@ -1,0 +1,36 @@
+name: contracts
+
+on:
+  pull_request:
+    paths:
+      - "contracts/**"
+      - "docs/seed-maps/**"
+      - "scripts/validate_contracts.py"
+      - "redocly.yaml"
+      - ".redocly.lint-ignore.yaml"
+      - ".github/workflows/contracts.yml"
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install "jsonschema[format]==4.23.0"
+      - name: Lint OpenAPI
+        run: make lint-contracts
+      - name: Validate JSON Schemas, seed maps and fixtures
+        run: make validate-contracts
+      - name: Generated bundle example is committed and current
+        run: git diff --exit-code contracts/examples/

@@ -1,9 +1,48 @@
-*.iml
-.gradle
-/local.properties
-/.idea/workspace.xml
-/.idea/libraries
+# OS / editors
 .DS_Store
-/build
-/captures
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+backend/.dev/
+*.pem
+*.p8
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+local.properties
+
+# Go
+backend/bin/
+backend/tmp/
+coverage.out
+
+# Node / web-admin
+node_modules/
+web-admin/dist/
+.vite/
+
+# iOS
+ios/build/
+ios/DerivedData/
+*.xcuserstate
+xcuserdata/
+ios/Pods/
+
+# Android
+.gradle/
+android/build/
+android/app/build/
 .externalNativeBuild
+.cxx/
+captures/
+
+# Python tooling
+__pycache__/
+.venv/

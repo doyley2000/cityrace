@@ -1,0 +1,807 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.cityrace.app/map/1.0.0/map-schema.json",
+  "title": "CityRace Map Definition",
+  "description": "Canonical, versioned definition of a CityRace map (race or tour). The same document is authored in the Web Admin (authoring form: plaintext answers allowed) and shipped to mobile clients inside the offline race bundle (bundle form: answers replaced by salted hashes, asset URIs resolved). Clients MUST ignore unknown properties inside any `extensions` object and MUST fall back to `fallback_challenge` when they do not support a challenge type.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "map", "route", "rules", "stops"],
+  "properties": {
+    "schema_version": {
+      "description": "Semantic version of THIS schema the document conforms to. Major bumps are breaking; minor bumps only add optional fields or enum values.",
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "map": { "$ref": "#/$defs/MapMeta" },
+    "route": { "$ref": "#/$defs/Route" },
+    "rules": { "$ref": "#/$defs/Rules" },
+    "assets": {
+      "description": "Manifest of every binary asset (audio, images, future AR/video) referenced by this map. The offline bundle downloader fetches exactly this list.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/Asset" },
+      "default": []
+    },
+    "start": {
+      "description": "Optional staging point. If present the race clock may only be started within `radius_m` of this location (unless `rules.allow_remote_start`).",
+      "$ref": "#/$defs/Waypoint"
+    },
+    "finish": {
+      "description": "Optional finish point that must be reached after the final required stop. If absent, completing the final required stop finishes the race.",
+      "$ref": "#/$defs/Waypoint"
+    },
+    "stops": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/Stop" }
+    },
+    "extensions": { "$ref": "#/$defs/Extensions" }
+  },
+
+  "$defs": {
+    "Id": {
+      "description": "Stable, human-readable identifier (kebab-case). Immutable once a map version is published.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "minLength": 2,
+      "maxLength": 64
+    },
+    "Extensions": {
+      "description": "Vendor/experimental fields. Keys MUST start with `x-`. Clients ignore what they do not understand.",
+      "type": "object",
+      "propertyNames": { "pattern": "^x-[a-z0-9-]+$" },
+      "additionalProperties": true
+    },
+    "LocalizedText": {
+      "description": "Plain string (map default locale) or a locale-keyed map, e.g. {\"en-US\": \"...\", \"es-US\": \"...\"}.",
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 4000 },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 4000 }
+        }
+      ]
+    },
+    "LatLng": {
+      "description": "WGS84 coordinate in decimal degrees.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lat", "lng"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    },
+    "Bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sw", "ne"],
+      "properties": {
+        "sw": { "$ref": "#/$defs/LatLng" },
+        "ne": { "$ref": "#/$defs/LatLng" }
+      }
+    },
+    "Duration": {
+      "description": "Duration in whole seconds.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400
+    },
+
+    "MapMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "title", "city", "default_locale", "timezone", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "version": {
+          "description": "Monotonic integer assigned by the server on publish. Authoring drafts use 0.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "description": "`race` = timed & ranked. `tour` = untimed, no leaderboard (same engine).",
+          "enum": ["race", "tour"]
+        },
+        "title": { "$ref": "#/$defs/LocalizedText" },
+        "summary": { "$ref": "#/$defs/LocalizedText" },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "neighborhoods": { "type": "array", "items": { "type": "string", "maxLength": 80 }, "maxItems": 20 },
+        "default_locale": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+        "timezone": { "description": "IANA tz, e.g. America/New_York.", "type": "string", "minLength": 3, "maxLength": 64 },
+        "difficulty": { "enum": ["easy", "medium", "hard"] },
+        "estimated_duration_minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "estimated_distance_m": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "bounds": { "$ref": "#/$defs/Bounds" },
+        "cover_asset_id": { "$ref": "#/$defs/Id" },
+        "tags": { "type": "array", "items": { "$ref": "#/$defs/Id" }, "maxItems": 20, "uniqueItems": true },
+        "availability": {
+          "description": "Optional window in which new races may be started (asynchronous racing within the window).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "opens_at": { "type": "string", "format": "date-time" },
+            "closes_at": { "type": "string", "format": "date-time" },
+            "local_hours": {
+              "description": "Daily start window in map timezone, e.g. 08:00-20:00 to keep racers out of parks after dark.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from", "to"],
+              "properties": {
+                "from": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+                "to": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+              }
+            }
+          }
+        },
+        "safety_notes": { "$ref": "#/$defs/LocalizedText" }
+      }
+    },
+
+    "Route": {
+      "description": "Ordering semantics. `linear`: stops must be completed in array order. `nonlinear`: any order; the player optimises the path.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "enum": ["linear", "nonlinear"] },
+        "reveal": {
+          "description": "linear: `next_only` hides future stops; `all` shows them greyed. nonlinear: `all` shows every stop; `progressive` reveals stops as `reveal_after_stop_ids` are met.",
+          "enum": ["next_only", "all", "progressive"],
+          "default": "all"
+        },
+        "required_stop_count": {
+          "description": "nonlinear only: complete at least N stops to finish (N <= number of non-optional stops). Omit = all non-optional stops.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "first_stop_id": { "description": "nonlinear only: pin a mandatory first stop.", "$ref": "#/$defs/Id" },
+        "last_stop_id": { "description": "nonlinear only: pin a mandatory final stop.", "$ref": "#/$defs/Id" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mode": { "const": "linear" } } },
+          "then": {
+            "properties": {
+              "reveal": { "enum": ["next_only", "all"] },
+              "required_stop_count": false,
+              "first_stop_id": false,
+              "last_stop_id": false
+            }
+          }
+        }
+      ]
+    },
+
+    "Rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scoring", "verification", "team", "movement"],
+      "properties": {
+        "allow_remote_start": { "type": "boolean", "default": false },
+        "scoring": { "$ref": "#/$defs/ScoringRules" },
+        "verification": { "$ref": "#/$defs/VerificationDefaults" },
+        "team": { "$ref": "#/$defs/TeamRules" },
+        "movement": { "$ref": "#/$defs/MovementPolicy" },
+        "telemetry": { "$ref": "#/$defs/TelemetryRules" },
+        "media": { "$ref": "#/$defs/MediaRules" }
+      }
+    },
+
+    "ScoringRules": {
+      "description": "Leaderboard rank = adjusted_elapsed = (finished_at - started_at) + sum(penalties) - sum(bonuses). Lower is better.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["time_limit_seconds"],
+      "properties": {
+        "time_limit_seconds": {
+          "description": "Hard cap on wall-clock elapsed. Races exceeding it finish as `timed_out` (still synced, not ranked).",
+          "type": "integer",
+          "minimum": 300,
+          "maximum": 86400
+        },
+        "hint_penalty_seconds": { "$ref": "#/$defs/Duration", "default": 120 },
+        "wrong_answer_penalty_seconds": { "$ref": "#/$defs/Duration", "default": 30 },
+        "skip_penalty_seconds": { "$ref": "#/$defs/Duration", "default": 600 },
+        "manual_checkin_penalty_seconds": {
+          "description": "Penalty applied when a stop is unlocked via the manual \"I'm Here\" fallback instead of the geofence.",
+          "$ref": "#/$defs/Duration",
+          "default": 0
+        },
+        "allow_skip": { "type": "boolean", "default": true },
+        "max_skips": { "type": "integer", "minimum": 0, "default": 1 },
+        "leaderboard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "separate_solo_and_team": { "type": "boolean", "default": true },
+            "tie_breaker": { "enum": ["fewest_penalties", "earliest_finish"], "default": "fewest_penalties" }
+          }
+        }
+      }
+    },
+
+    "VerificationDefaults": {
+      "description": "Map-wide defaults; each stop may override. Unlock = geofence OR manual fallback; Complete = challenge gate passed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["geofence_radius_m"],
+      "properties": {
+        "geofence_radius_m": {
+          "description": "Forgiving unlock radius. NYC urban canyon guidance: 50-75 m.",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 300,
+          "default": 60
+        },
+        "accuracy_slack_factor": {
+          "description": "Effective radius = radius_m + min(fix.horizontal_accuracy_m * factor, max_accuracy_slack_m).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 0.5
+        },
+        "max_accuracy_slack_m": { "type": "integer", "minimum": 0, "maximum": 150, "default": 40 },
+        "dwell_seconds": {
+          "description": "Consecutive seconds inside the effective radius before auto-unlock (debounces GPS jumps).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "default": 5
+        },
+        "manual_checkin": { "$ref": "#/$defs/ManualCheckinPolicy" }
+      }
+    },
+
+    "ManualCheckinPolicy": {
+      "description": "\"I'm Here\" fallback for GPS drift. Logged with the best recent fix so the server can audit.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "max_distance_m": {
+          "description": "Button is offered only if the best fix in the last `lookback_seconds` is within this distance of the stop.",
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 2000,
+          "default": 300
+        },
+        "lookback_seconds": { "type": "integer", "minimum": 10, "maximum": 600, "default": 120 },
+        "require_photo": {
+          "description": "Require a geotagged photo as evidence when using the fallback.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+
+    "TeamRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["checkin_rule"],
+      "properties": {
+        "allow_solo": { "type": "boolean", "default": true },
+        "min_size": { "type": "integer", "minimum": 1, "maximum": 10, "default": 1 },
+        "max_size": { "type": "integer", "minimum": 1, "maximum": 10, "default": 6 },
+        "checkin_rule": {
+          "description": "How a TEAM unlocks a stop. `all_active_members`: every active member must unlock (geofence or manual) OR be within `proximity_radius_m` of a member who did. `any_member`: one member unlocks for all. `quorum`: at least `quorum_fraction` of active members.",
+          "enum": ["all_active_members", "any_member", "quorum"],
+          "default": "all_active_members"
+        },
+        "proximity_radius_m": {
+          "description": "For `all_active_members`/`quorum`: a member counts as present if their latest live pin is within this distance of the stop.",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 500,
+          "default": 100
+        },
+        "quorum_fraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.5 },
+        "active_member_timeout_seconds": {
+          "description": "A member with no pin/sync for this long is `inactive` and excluded from the check-in requirement (handles dead batteries and subway gaps).",
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 3600,
+          "default": 600
+        },
+        "challenge_answered_by": {
+          "description": "Who may submit the challenge once the team has unlocked a stop.",
+          "enum": ["any_member", "each_member"],
+          "default": "any_member"
+        },
+        "live_pins": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "min_interval_seconds": { "type": "integer", "minimum": 2, "maximum": 60, "default": 5 }
+          }
+        }
+      }
+    },
+
+    "Activity": {
+      "description": "Normalised OS motion activity (CoreMotion CMMotionActivity / Android ActivityRecognition). `transit` is server-inferred (Iteration 3) and never sent raw by clients in V1.",
+      "enum": ["stationary", "walking", "running", "cycling", "automotive", "transit", "unknown"]
+    },
+
+    "MovementPolicy": {
+      "description": "V1 logs telemetry and applies simple per-activity rules. Public transit is allowed in the NYC pilot; because OS APIs report subways/buses as `automotive`, the default automotive rule is `warn` until Iteration 3 transit classification lands.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rules"],
+      "properties": {
+        "public_transit_allowed": { "type": "boolean", "default": true },
+        "rules": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/MovementRule" }
+        }
+      }
+    },
+
+    "MovementRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity", "action"],
+      "properties": {
+        "activity": { "$ref": "#/$defs/Activity" },
+        "action": { "enum": ["allow", "warn", "time_penalty", "disqualify_leaderboard"] },
+        "min_confidence": { "enum": ["low", "medium", "high"], "default": "medium" },
+        "min_duration_seconds": {
+          "description": "Sustained activity required before the rule triggers.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600,
+          "default": 60
+        },
+        "min_speed_mps": {
+          "description": "Optional GPS speed floor corroborating the activity (e.g. running > 2.8 m/s).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 70
+        },
+        "penalty_seconds": { "$ref": "#/$defs/Duration" },
+        "max_occurrences_before_escalation": {
+          "description": "After N triggers, escalate to `escalate_to`.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "escalate_to": { "enum": ["time_penalty", "disqualify_leaderboard"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "time_penalty" } }, "required": ["action"] },
+          "then": { "required": ["penalty_seconds"] }
+        }
+      ]
+    },
+
+    "TelemetryRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "breadcrumb_interval_seconds": { "type": "integer", "minimum": 1, "maximum": 120, "default": 10 },
+        "breadcrumb_min_distance_m": { "type": "integer", "minimum": 0, "maximum": 500, "default": 15 },
+        "record_motion_activity": { "type": "boolean", "default": true },
+        "retain_days": { "type": "integer", "minimum": 1, "maximum": 365, "default": 90 }
+      }
+    },
+
+    "MediaRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "photo_max_long_edge_px": { "type": "integer", "minimum": 640, "maximum": 4096, "default": 1920 },
+        "photo_jpeg_quality": { "type": "number", "minimum": 0.3, "maximum": 1, "default": 0.8 },
+        "upload_on_cellular": { "type": "boolean", "default": true },
+        "highlight_reel": {
+          "description": "Iteration 2 hook. Master switch for `video_triggers`; V1 clients ignore.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "max_total_clip_seconds": { "type": "integer", "minimum": 0, "maximum": 600, "default": 90 },
+            "upload_policy": { "enum": ["wifi_only", "any_network", "post_race_prompt"], "default": "post_race_prompt" },
+            "broll_collection_id": { "$ref": "#/$defs/Id" }
+          }
+        }
+      }
+    },
+
+    "Asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "mime_type"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "kind": { "enum": ["audio", "image", "video", "model_3d", "character_script"] },
+        "mime_type": {
+          "type": "string",
+          "pattern": "^(audio|image|video|model|application|text)/[a-zA-Z0-9.+-]+$"
+        },
+        "bytes": { "type": "integer", "minimum": 0, "maximum": 104857600 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "duration_seconds": { "type": "number", "minimum": 0, "maximum": 3600 },
+        "storage_key": {
+          "description": "Authoring form: object key in the assets bucket.",
+          "type": "string",
+          "maxLength": 512
+        },
+        "uri": {
+          "description": "Bundle form: download URL (usually presigned, expires) resolved by the server.",
+          "type": "string",
+          "format": "uri"
+        },
+        "required_offline": {
+          "description": "If true, race start is blocked until the asset is cached. Future AR/video assets default to false.",
+          "type": "boolean",
+          "default": true
+        },
+        "alt_text": { "$ref": "#/$defs/LocalizedText" },
+        "transcript": { "description": "Accessibility transcript for audio.", "$ref": "#/$defs/LocalizedText" }
+      }
+    },
+
+    "Waypoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["location"],
+      "properties": {
+        "label": { "$ref": "#/$defs/LocalizedText" },
+        "location": { "$ref": "#/$defs/LatLng" },
+        "radius_m": { "type": "integer", "minimum": 20, "maximum": 500, "default": 75 },
+        "cards": { "type": "array", "items": { "$ref": "#/$defs/ContentCard" }, "maxItems": 10 }
+      }
+    },
+
+    "Geofence": {
+      "description": "Circle by default. `polygon` (closed ring, first == last) for large plazas or park entrances. Omitted fields inherit `rules.verification`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": { "enum": ["circle", "polygon"], "default": "circle" },
+        "radius_m": { "type": "integer", "minimum": 20, "maximum": 300 },
+        "polygon": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/LatLng" }
+        },
+        "dwell_seconds": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "manual_checkin": { "$ref": "#/$defs/ManualCheckinPolicy" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "shape": { "const": "polygon" } }, "required": ["shape"] },
+          "then": { "required": ["polygon"] }
+        }
+      ]
+    },
+
+    "Stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "location", "challenge"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/LocalizedText" },
+        "location": { "$ref": "#/$defs/LatLng" },
+        "address": { "type": "string", "maxLength": 200 },
+        "optional": {
+          "description": "nonlinear only: optional/bonus stop not counted toward required_stop_count.",
+          "type": "boolean",
+          "default": false
+        },
+        "bonus_seconds": {
+          "description": "Time credit for completing an optional stop.",
+          "$ref": "#/$defs/Duration"
+        },
+        "reveal_after_stop_ids": {
+          "description": "route.reveal = progressive: stop becomes visible once ALL listed stops are completed.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Id" },
+          "uniqueItems": true
+        },
+        "approach_clue": {
+          "description": "Text shown BEFORE arrival to guide the player to the location (riddle-style navigation).",
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "geofence": { "$ref": "#/$defs/Geofence" },
+        "arrival_cards": {
+          "description": "Story/tour content shown on unlock, before the challenge.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContentCard" },
+          "maxItems": 10
+        },
+        "challenge": { "$ref": "#/$defs/Challenge" },
+        "completion_cards": {
+          "description": "Content shown after the challenge is passed (reward/fun fact).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContentCard" },
+          "maxItems": 10
+        },
+        "hints": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/Hint" }
+        },
+        "ar_anchor": { "$ref": "#/$defs/ArAnchor" },
+        "video_triggers": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/VideoTrigger" }
+        },
+        "extensions": { "$ref": "#/$defs/Extensions" }
+      }
+    },
+
+    "ContentCard": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        {
+          "title": "TextCard",
+          "additionalProperties": false,
+          "required": ["type", "body"],
+          "properties": {
+            "type": { "const": "text" },
+            "heading": { "$ref": "#/$defs/LocalizedText" },
+            "body": { "$ref": "#/$defs/LocalizedText" }
+          }
+        },
+        {
+          "title": "AudioCard",
+          "additionalProperties": false,
+          "required": ["type", "asset_id"],
+          "properties": {
+            "type": { "const": "audio" },
+            "heading": { "$ref": "#/$defs/LocalizedText" },
+            "asset_id": { "$ref": "#/$defs/Id" },
+            "autoplay": { "type": "boolean", "default": false }
+          }
+        },
+        {
+          "title": "ImageCard",
+          "additionalProperties": false,
+          "required": ["type", "asset_id"],
+          "properties": {
+            "type": { "const": "image" },
+            "heading": { "$ref": "#/$defs/LocalizedText" },
+            "asset_id": { "$ref": "#/$defs/Id" },
+            "caption": { "$ref": "#/$defs/LocalizedText" }
+          }
+        }
+      ]
+    },
+
+    "Hint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "$ref": "#/$defs/LocalizedText" },
+        "penalty_seconds": {
+          "description": "Overrides rules.scoring.hint_penalty_seconds.",
+          "$ref": "#/$defs/Duration"
+        },
+        "applies_to": {
+          "description": "`navigation` helps find the stop; `challenge` helps solve the gate.",
+          "enum": ["navigation", "challenge"],
+          "default": "challenge"
+        }
+      }
+    },
+
+    "AnswerSpec": {
+      "description": "Authoring form uses `accepted_answers` (plaintext). The server converts to bundle form (`accepted_answer_hashes` = hex(sha256(salt + normalize(answer)))) so clients can grade offline without shipping plaintext. Normalisation: Unicode NFKC, lowercase, trim, collapse whitespace, strip punctuation [.,!?'\"-], strip leading articles (a/an/the) when `strip_articles`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accepted_answers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "accepted_answer_hashes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        },
+        "salt": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16,64}$" },
+        "strip_articles": { "type": "boolean", "default": true },
+        "numeric_tolerance": {
+          "description": "answer_format = numeric: accept |given - expected| <= tolerance. Numeric answers are graded server-side on sync when hashed.",
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "oneOf": [
+        { "required": ["accepted_answers"], "not": { "required": ["accepted_answer_hashes"] } },
+        { "required": ["accepted_answer_hashes", "salt"], "not": { "required": ["accepted_answers"] } }
+      ]
+    },
+
+    "ChallengeCommon": {
+      "type": "object",
+      "properties": {
+        "prompt": { "$ref": "#/$defs/LocalizedText" },
+        "max_attempts": {
+          "description": "0 = unlimited. When exhausted the player may skip (if allowed) with skip penalty.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "default": 0
+        },
+        "time_limit_seconds": {
+          "description": "Iteration 4 hook (timed puzzles). V1 clients may ignore.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      }
+    },
+
+    "Challenge": {
+      "description": "Skill gate that COMPLETES a stop. V1 types: question, photo, clue_deduction. Future types (Iteration 4: vision_photo, timed_puzzle, team_split) MUST carry `fallback_challenge` so older clients stay playable.",
+      "type": "object",
+      "required": ["type", "prompt"],
+      "oneOf": [
+        {
+          "title": "QuestionChallenge",
+          "description": "Observational question or trivia answered on site.",
+          "allOf": [{ "$ref": "#/$defs/ChallengeCommon" }],
+          "unevaluatedProperties": false,
+          "required": ["type", "prompt", "answer_format"],
+          "properties": {
+            "type": { "const": "question" },
+            "answer_format": { "enum": ["multiple_choice", "free_text", "numeric"] },
+            "choices": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "label"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/Id" },
+                  "label": { "$ref": "#/$defs/LocalizedText" }
+                }
+              }
+            },
+            "answer": { "$ref": "#/$defs/AnswerSpec" }
+          },
+          "if": { "properties": { "answer_format": { "const": "multiple_choice" } } },
+          "then": { "required": ["choices", "answer"] },
+          "else": { "required": ["answer"] }
+        },
+        {
+          "title": "PhotoChallenge",
+          "description": "Capture a photo matching the prompt. V1: accepted on capture (optionally flagged for review). Iteration 4: `vision` verification.",
+          "allOf": [{ "$ref": "#/$defs/ChallengeCommon" }],
+          "unevaluatedProperties": false,
+          "required": ["type", "prompt"],
+          "properties": {
+            "type": { "const": "photo" },
+            "subject": { "description": "Machine-readable subject label for future vision checks.", "type": "string", "maxLength": 120 },
+            "reference_asset_id": { "$ref": "#/$defs/Id" },
+            "camera": { "enum": ["back", "front", "either"], "default": "back" },
+            "require_team_in_frame": { "type": "boolean", "default": false },
+            "review": {
+              "enum": ["auto_accept", "post_race_review", "vision"],
+              "default": "auto_accept",
+              "description": "`vision` is reserved for Iteration 4; V1 servers treat it as `auto_accept`."
+            }
+          }
+        },
+        {
+          "title": "ClueDeductionChallenge",
+          "description": "Combine on-site observations / prior clues to deduce an answer.",
+          "allOf": [{ "$ref": "#/$defs/ChallengeCommon" }],
+          "unevaluatedProperties": false,
+          "required": ["type", "prompt", "answer"],
+          "properties": {
+            "type": { "const": "clue_deduction" },
+            "clues": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": { "$ref": "#/$defs/LocalizedText" }
+            },
+            "uses_answers_from_stop_ids": {
+              "description": "Deduction chains across stops (e.g. combine digits found at stops 1-3).",
+              "type": "array",
+              "items": { "$ref": "#/$defs/Id" },
+              "uniqueItems": true
+            },
+            "answer": { "$ref": "#/$defs/AnswerSpec" }
+          }
+        },
+        {
+          "title": "FutureChallenge",
+          "description": "Forward-compatibility envelope for challenge types added in later minor versions. Clients that do not recognise `type` play `fallback_challenge`.",
+          "type": "object",
+          "required": ["type", "prompt", "fallback_challenge"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "not": { "enum": ["question", "photo", "clue_deduction"] }
+            },
+            "prompt": { "$ref": "#/$defs/LocalizedText" },
+            "config": { "type": "object" },
+            "fallback_challenge": {
+              "description": "Must be a V1 type.",
+              "type": "object",
+              "required": ["type"],
+              "properties": { "type": { "enum": ["question", "photo", "clue_deduction"] } },
+              "$ref": "#/$defs/Challenge"
+            }
+          }
+        }
+      ]
+    },
+
+    "ArAnchor": {
+      "description": "Iteration 1 hook: where/how a talking AR character appears. V1 clients ignore. Coordinates may differ from the stop pin (e.g. character stands on a plinth across the plaza).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["anchor_type", "location", "character"],
+      "properties": {
+        "anchor_type": {
+          "description": "`geospatial` = ARCore Geospatial / ARKit ARGeoAnchor (VPS-backed). `terrain`/`rooftop` = altitude resolved by provider. `image` = image-target fallback.",
+          "enum": ["geospatial", "terrain", "rooftop", "image"]
+        },
+        "location": { "$ref": "#/$defs/LatLng" },
+        "altitude_m": { "description": "Meters. WGS84 ellipsoid for geospatial; offset above surface for terrain/rooftop.", "type": "number", "minimum": -500, "maximum": 9000 },
+        "altitude_mode": { "enum": ["wgs84", "terrain_relative", "rooftop_relative"], "default": "terrain_relative" },
+        "heading_deg": { "description": "Character facing, degrees clockwise from true north.", "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+        "orientation_quaternion": {
+          "description": "Optional full EUS orientation [x,y,z,w]; overrides heading_deg.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "number" }
+        },
+        "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 50, "default": 1 },
+        "image_target_asset_id": { "$ref": "#/$defs/Id" },
+        "min_vps_accuracy_m": { "description": "Do not render until VPS horizontal accuracy is better than this.", "type": "number", "minimum": 0, "maximum": 50, "default": 5 },
+        "activation_radius_m": { "type": "integer", "minimum": 5, "maximum": 300, "default": 40 },
+        "character": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["character_id"],
+          "properties": {
+            "character_id": { "$ref": "#/$defs/Id" },
+            "model_asset_id": { "$ref": "#/$defs/Id" },
+            "script_asset_id": { "$ref": "#/$defs/Id" },
+            "voice_asset_id": { "$ref": "#/$defs/Id" },
+            "trigger": { "enum": ["on_unlock", "on_complete", "on_tap"], "default": "on_unlock" }
+          }
+        },
+        "fallback": { "description": "What V1/non-AR devices do.", "enum": ["show_cards", "play_voice_only", "none"], "default": "show_cards" }
+      }
+    },
+
+    "VideoTrigger": {
+      "description": "Iteration 2 hook: capture a short clip at a key moment for the post-race highlight reel. Clips queue locally and upload post-race per rules.media.highlight_reel.upload_policy.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event"],
+      "properties": {
+        "event": { "enum": ["stop_arrival", "challenge_start", "challenge_complete", "burst", "race_finish"] },
+        "clip_seconds": { "type": "integer", "minimum": 1, "maximum": 30, "default": 5 },
+        "pre_roll_seconds": { "description": "Seconds from a rolling buffer before the event.", "type": "integer", "minimum": 0, "maximum": 10, "default": 0 },
+        "camera": { "enum": ["back", "front", "dual"], "default": "back" },
+        "prompt": { "$ref": "#/$defs/LocalizedText" },
+        "capture_mode": { "enum": ["auto", "prompted"], "default": "prompted" },
+        "priority": { "description": "Editor weight when assembling the reel.", "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+      }
+    }
+  }
+}
