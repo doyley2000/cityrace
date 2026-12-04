@@ -1,0 +1,41 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d1d1f;
+  background: #f6f6f8;
+}
+body {
+  margin: 0;
+}
+.topbar {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: #14213d;
+  color: #fff;
+}
+.brand {
+  font-weight: 700;
+}
+.topbar nav {
+  display: flex;
+  gap: 1rem;
+}
+.topbar a {
+  color: #cfd8ea;
+  text-decoration: none;
+}
+.topbar a.active {
+  color: #fff;
+  text-decoration: underline;
+}
+.content {
+  padding: 1.5rem;
+  max-width: 960px;
+}
+.good {
+  color: #1b7f3b;
+}
+.bad {
+  color: #b42318;
+}

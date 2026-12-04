@@ -1,0 +1,38 @@
+name: web-admin
+
+on:
+  pull_request:
+    paths:
+      - "web-admin/**"
+      - "contracts/**"
+      - "docs/seed-maps/**"
+      - ".github/workflows/web-admin.yml"
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-admin/package-lock.json
+      - run: npm ci
+      - name: Generated API types are up to date
+        run: |
+          npm run gen:api
+          test -z "$(git status --porcelain -- src/api/generated)" || { echo "::error::API types are stale. Run 'make codegen' and commit the result."; exit 1; }
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --run
+      - run: npm run build

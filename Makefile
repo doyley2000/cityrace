@@ -35,7 +35,7 @@ validate-contracts: ## Validate JSON Schemas, seed maps, realtime examples and n
 	python3 scripts/validate_contracts.py
 
 # ---------------------------------------------------------------- components (filled in by Phase 1 PRs)
-.PHONY: backend-test backend-lint backend-run seed codegen dev-keys web-test ios-test android-test test
+.PHONY: backend-test backend-lint backend-run seed codegen dev-keys web-dev web-test ios-test android-test test
 backend-test: ## go vet + go test incl. Postgres integration tests (needs `make up` and .env)
 	cd backend && go vet ./... && go test -race -count=1 -p 1 ./...
 
@@ -44,6 +44,7 @@ backend-lint: ## golangci-lint
 
 codegen: ## Regenerate Go code: ogen server from contracts/api.yaml + sqlc queries
 	cd backend && go tool sqlc generate && go generate ./internal/api ./internal/mapdef
+	@if [ -d web-admin/node_modules ]; then cd web-admin && npm run gen:api; else echo "skip web-admin types (run npm ci in web-admin)"; fi
 
 dev-keys: ## Create a local Ed25519 JWT signing key at backend/.dev/jwt_ed25519.pem
 	mkdir -p backend/.dev && test -f backend/.dev/jwt_ed25519.pem || openssl genpkey -algorithm ed25519 -out backend/.dev/jwt_ed25519.pem
@@ -53,6 +54,9 @@ backend-run: ## Run API on :8080
 
 seed: ## Publish docs/seed-maps into the local database (idempotent)
 	cd backend && go run ./cmd/seed
+
+web-dev: ## Web admin on :5173 (proxies the API on :8080)
+	cd web-admin && npm install && npm run dev
 
 web-test: ## Typecheck, lint, unit tests for web-admin
 	@test -f web-admin/package.json || { echo "web-admin not scaffolded yet (PR W1)"; exit 0; }
