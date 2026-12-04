@@ -39,3 +39,69 @@ body {
 .bad {
   color: #b42318;
 }
+.topbar .spacer {
+  flex: 1;
+}
+button {
+  font: inherit;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #c4c9d4;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+button.danger {
+  border-color: #b42318;
+  color: #b42318;
+}
+button.link {
+  border: none;
+  background: none;
+  color: #cfd8ea;
+  text-decoration: underline;
+  padding: 0;
+}
+input {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #c4c9d4;
+  border-radius: 6px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+.row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.narrow {
+  max-width: 360px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  background: #fff;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid #e3e5ea;
+  vertical-align: top;
+}
+.muted {
+  color: #6b7280;
+  font-size: 0.85rem;
+}
