@@ -16,6 +16,7 @@ import (
 
 	"github.com/doyley2000/cityrace/backend/internal/api/gen"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
+	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 )
 
@@ -33,6 +34,8 @@ type Deps struct {
 	Apple    auth.IDTokenVerifier // Sign in with Apple
 	Google   auth.IDTokenVerifier // Google Sign-In
 	DevLogin bool                 // POST /v1/auth/dev enabled (local only)
+
+	Maps *maps.Service // admin map authoring (B3)
 }
 
 // New returns the root HTTP handler.

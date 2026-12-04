@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/doyley2000/cityrace/backend/internal/auth"
+	"github.com/doyley2000/cityrace/backend/internal/mapdef"
+	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/config"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db"
 	"github.com/doyley2000/cityrace/backend/internal/platform/logging"
@@ -57,12 +59,18 @@ func run() error {
 	}
 	authSvc := auth.NewService(pool, auth.NewSigner(key, cfg.JWTIssuer))
 
+	validator, err := mapdef.New()
+	if err != nil {
+		return err
+	}
+
 	handler, err := server.New(server.Deps{
 		Log: log, DB: pool, Version: version,
 		Auth:     authSvc,
 		Apple:    auth.NewOIDCVerifier(ctx, auth.AppleConfig(cfg.AppleAudiences)),
 		Google:   auth.NewOIDCVerifier(ctx, auth.GoogleConfig(cfg.GoogleAudiences)),
 		DevLogin: cfg.DevLoginEnabled,
+		Maps:     maps.NewService(pool, validator),
 	})
 	if err != nil {
 		return err

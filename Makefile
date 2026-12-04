@@ -35,7 +35,7 @@ validate-contracts: ## Validate JSON Schemas, seed maps, realtime examples and n
 	python3 scripts/validate_contracts.py
 
 # ---------------------------------------------------------------- components (filled in by Phase 1 PRs)
-.PHONY: backend-test backend-lint backend-run codegen dev-keys web-test ios-test android-test test
+.PHONY: backend-test backend-lint backend-run seed codegen dev-keys web-test ios-test android-test test
 backend-test: ## go vet + go test incl. Postgres integration tests (needs `make up` and .env)
 	cd backend && go vet ./... && go test -race -count=1 -p 1 ./...
 
@@ -50,6 +50,9 @@ dev-keys: ## Create a local Ed25519 JWT signing key at backend/.dev/jwt_ed25519.
 
 backend-run: ## Run API on :8080
 	cd backend && go run ./cmd/api
+
+seed: ## Publish docs/seed-maps into the local database (idempotent)
+	cd backend && go run ./cmd/seed
 
 web-test: ## Typecheck, lint, unit tests for web-admin
 	@test -f web-admin/package.json || { echo "web-admin not scaffolded yet (PR W1)"; exit 0; }

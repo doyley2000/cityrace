@@ -84,7 +84,7 @@ func AssertResponse(t testing.TB, req *http.Request, rec *httptest.ResponseRecor
 				msg += ": " + e.Reason
 			}
 			for _, se := range e.SchemaValidationErrors {
-				msg += "\n    " + se.Location + ": " + se.Reason
+				msg += "\n    " + se.FieldPath + ": " + se.Reason
 			}
 			t.Errorf("contract violation %s %s -> %d: %s", req.Method, req.URL.Path, rec.Code, msg)
 		}

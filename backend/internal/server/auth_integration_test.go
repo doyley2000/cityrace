@@ -14,6 +14,8 @@ import (
 
 	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/contracttest"
+	"github.com/doyley2000/cityrace/backend/internal/mapdef"
+	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db/dbtest"
 )
 
@@ -37,11 +39,16 @@ type authHarness struct {
 func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 	pool := dbtest.Pool(t)
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
+	v, err := mapdef.New()
+	if err != nil {
+		t.Fatal(err)
+	}
 	h, err := New(Deps{
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: pool, Version: "test",
 		Auth:  auth.NewService(pool, auth.NewSigner(key, "cityrace-test")),
 		Apple: fakeVerifier{auth.ProviderApple}, Google: fakeVerifier{auth.ProviderGoogle},
 		DevLogin: devLogin,
+		Maps:     maps.NewService(pool, v),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +58,13 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 
 // do sends a request, checks it against the contract and decodes the JSON body.
 func (a *authHarness) do(method, path, token, body string) (int, map[string]any) {
+	a.t.Helper()
+	code, out, _ := a.doH(method, path, token, body, nil)
+	return code, out
+}
+
+// doH is do with extra request headers, also returning the response headers.
+func (a *authHarness) doH(method, path, token, body string, hdr map[string]string) (int, map[string]any, http.Header) {
 	a.t.Helper()
 	var r io.Reader
 	if body != "" {
@@ -63,6 +77,9 @@ func (a *authHarness) do(method, path, token, body string) (int, map[string]any)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
 	rec := httptest.NewRecorder()
 	a.h.ServeHTTP(rec, req)
 	contracttest.AssertResponse(a.t, req, rec)
@@ -72,7 +89,7 @@ func (a *authHarness) do(method, path, token, body string) (int, map[string]any)
 			a.t.Fatalf("%s %s: decode %q: %v", method, path, rec.Body, err)
 		}
 	}
-	return rec.Code, out
+	return rec.Code, out, rec.Header()
 }
 
 func str(m map[string]any, k string) string { s, _ := m[k].(string); return s }
