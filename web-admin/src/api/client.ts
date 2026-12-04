@@ -1,28 +1,19 @@
 // Typed API client generated from contracts/api.yaml (openapi-typescript + openapi-fetch).
 // Paths, params and bodies are checked at compile time; regenerate with `npm run gen:api`.
-import createClient, { type Middleware } from 'openapi-fetch'
-import type { paths } from './generated/schema'
+import createClient from 'openapi-fetch'
+import type { components, paths } from './generated/schema'
+import { authFetch } from '../auth/session'
+
+export type Problem = components['schemas']['Problem']
 
 /** Same origin by default: in development Vite proxies /v1 and /healthz to the API (vite.config.ts). */
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? window.location.origin
 
-let accessToken: string | null = null
+/** authFetch adds the bearer token and refreshes it once on 401 (src/auth/session.ts). */
+export const api = createClient<paths>({ baseUrl: API_BASE_URL, fetch: authFetch })
 
-/** Set by the auth module (W2) after sign-in; null signs out. */
-export function setAccessToken(token: string | null): void {
-  accessToken = token
+/** Message for a failed call: the problem's detail, else its title. */
+export function problemMessage(error: unknown): string {
+  const p = error as Partial<Problem> | undefined
+  return p?.detail ?? p?.title ?? 'Request failed'
 }
-
-const auth: Middleware = {
-  onRequest({ request }) {
-    if (accessToken) request.headers.set('Authorization', `Bearer ${accessToken}`)
-    return request
-  },
-}
-
-// fetch is looked up per call (not captured at import) so tests can stub it.
-export const api = createClient<paths>({
-  baseUrl: API_BASE_URL,
-  fetch: (request) => globalThis.fetch(request),
-})
-api.use(auth)
