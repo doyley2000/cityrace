@@ -357,8 +357,8 @@ type AdminCreateMapForbidden Problem
 func (*AdminCreateMapForbidden) adminCreateMapRes() {}
 
 type AdminCreateMapReq struct {
-	MapID Slug             `json:"map_id"`
-	Draft OptMapDefinition `json:"draft"`
+	MapID Slug        `json:"map_id"`
+	Draft OptMapDraft `json:"draft"`
 	// Start from an existing published version.
 	CloneFrom OptAdminCreateMapReqCloneFrom `json:"clone_from"`
 }
@@ -369,7 +369,7 @@ func (s *AdminCreateMapReq) GetMapID() Slug {
 }
 
 // GetDraft returns the value of Draft.
-func (s *AdminCreateMapReq) GetDraft() OptMapDefinition {
+func (s *AdminCreateMapReq) GetDraft() OptMapDraft {
 	return s.Draft
 }
 
@@ -384,7 +384,7 @@ func (s *AdminCreateMapReq) SetMapID(val Slug) {
 }
 
 // SetDraft sets the value of Draft.
-func (s *AdminCreateMapReq) SetDraft(val OptMapDefinition) {
+func (s *AdminCreateMapReq) SetDraft(val OptMapDraft) {
 	s.Draft = val
 }
 
@@ -548,7 +548,7 @@ type AdminMap struct {
 	DraftHasUnpublishedChanges OptBool             `json:"draft_has_unpublished_changes"`
 	UpdatedAt                  time.Time           `json:"updated_at"`
 	UpdatedBy                  OptUUID             `json:"updated_by"`
-	Draft                      MapDefinition       `json:"draft"`
+	Draft                      MapDraft            `json:"draft"`
 	Validation                 OptValidationReport `json:"validation"`
 }
 
@@ -593,7 +593,7 @@ func (s *AdminMap) GetUpdatedBy() OptUUID {
 }
 
 // GetDraft returns the value of Draft.
-func (s *AdminMap) GetDraft() MapDefinition {
+func (s *AdminMap) GetDraft() MapDraft {
 	return s.Draft
 }
 
@@ -643,7 +643,7 @@ func (s *AdminMap) SetUpdatedBy(val OptUUID) {
 }
 
 // SetDraft sets the value of Draft.
-func (s *AdminMap) SetDraft(val MapDefinition) {
+func (s *AdminMap) SetDraft(val MapDraft) {
 	s.Draft = val
 }
 
@@ -3223,6 +3223,21 @@ func (s *MapDefinition) init() MapDefinition {
 	return m
 }
 
+// A working draft of a map document in authoring form. It may be incomplete: drafts save as-is and the
+// ValidationReport returned with them says what publishing still needs. Published versions and bundles
+// use MapDefinition, which must conform to contracts/map-schema.json.
+// Ref: #/components/schemas/MapDraft
+type MapDraft map[string]jx.Raw
+
+func (s *MapDraft) init() MapDraft {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/MapVersion
 type MapVersion struct {
 	MapID          Slug             `json:"map_id"`
@@ -4449,38 +4464,38 @@ func (o OptMapCardTeamRulesSummaryCheckinRule) Or(d MapCardTeamRulesSummaryCheck
 	return d
 }
 
-// NewOptMapDefinition returns new OptMapDefinition with value set to v.
-func NewOptMapDefinition(v MapDefinition) OptMapDefinition {
-	return OptMapDefinition{
+// NewOptMapDraft returns new OptMapDraft with value set to v.
+func NewOptMapDraft(v MapDraft) OptMapDraft {
+	return OptMapDraft{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptMapDefinition is optional MapDefinition.
-type OptMapDefinition struct {
-	Value MapDefinition
+// OptMapDraft is optional MapDraft.
+type OptMapDraft struct {
+	Value MapDraft
 	Set   bool
 }
 
-// IsSet returns true if OptMapDefinition was set.
-func (o OptMapDefinition) IsSet() bool { return o.Set }
+// IsSet returns true if OptMapDraft was set.
+func (o OptMapDraft) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptMapDefinition) Reset() {
-	var v MapDefinition
+func (o *OptMapDraft) Reset() {
+	var v MapDraft
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptMapDefinition) SetTo(v MapDefinition) {
+func (o *OptMapDraft) SetTo(v MapDraft) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptMapDefinition) Get() (v MapDefinition, ok bool) {
+func (o OptMapDraft) Get() (v MapDraft, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -4488,7 +4503,7 @@ func (o OptMapDefinition) Get() (v MapDefinition, ok bool) {
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptMapDefinition) Or(d MapDefinition) MapDefinition {
+func (o OptMapDraft) Or(d MapDraft) MapDraft {
 	if v, ok := o.Get(); ok {
 		return v
 	}

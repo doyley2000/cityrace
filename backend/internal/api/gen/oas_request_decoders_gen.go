@@ -263,7 +263,7 @@ func (s *Server) decodeAdminPublishMapRequest(r *http.Request) (
 }
 
 func (s *Server) decodeAdminSaveDraftRequest(r *http.Request) (
-	req MapDefinition,
+	req MapDraft,
 	rawBody []byte,
 	close func() error,
 	rerr error,
@@ -310,7 +310,7 @@ func (s *Server) decodeAdminSaveDraftRequest(r *http.Request) (
 		rawBody = append(rawBody, buf...)
 		d := jx.DecodeBytes(buf)
 
-		var request MapDefinition
+		var request MapDraft
 		if err := func() error {
 			if err := request.Decode(d); err != nil {
 				return err

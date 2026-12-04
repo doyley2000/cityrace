@@ -112,7 +112,7 @@ func (h *Handler) AdminArchiveMap(ctx context.Context, p gen.AdminArchiveMapPara
 	return &gen.AdminArchiveMapNoContent{}, nil
 }
 
-func (h *Handler) AdminSaveDraft(ctx context.Context, req gen.MapDefinition, p gen.AdminSaveDraftParams) (gen.AdminSaveDraftRes, error) {
+func (h *Handler) AdminSaveDraft(ctx context.Context, req gen.MapDraft, p gen.AdminSaveDraftParams) (gen.AdminSaveDraftRes, error) {
 	by, pr := editor(ctx)
 	if pr != nil {
 		return (*gen.AdminSaveDraftForbidden)(pr), nil
@@ -246,7 +246,7 @@ func (h *Handler) AdminUpdateVersionStatus(ctx context.Context, req *gen.AdminUp
 // ---- mapping helpers
 
 func (h *Handler) adminMap(m maps.Map) (*gen.AdminMapHeaders, error) {
-	var draft gen.MapDefinition
+	var draft gen.MapDraft
 	if err := draft.UnmarshalJSON(m.Draft); err != nil {
 		return nil, err
 	}

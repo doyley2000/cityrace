@@ -139,3 +139,24 @@ func TestAdminMapsLifecycle(t *testing.T) {
 		t.Errorf("archive unknown: %d", code)
 	}
 }
+
+// Drafts may be incomplete: a new map's skeleton and a half-written draft both
+// save and load within the contract, with the report listing what publishing needs.
+func TestAdminIncompleteDraft(t *testing.T) {
+	a := newAuthHarness(t, true)
+	ed := a.signIn("editor@example.com", "editor")
+
+	code, m, h := a.doH("POST", "/v1/admin/maps", ed, `{"map_id":"work-in-progress"}`, nil)
+	if code != 201 || m["validation"].(map[string]any)["valid"] != false {
+		t.Fatalf("create skeleton: %d %v", code, m)
+	}
+	half := `{"schema_version":"1.0.0","map":{"id":"work-in-progress","title":{"en-US":"WIP"}},"stops":[]}`
+	code, saved, _ := a.doH("PUT", "/v1/admin/maps/work-in-progress/draft", ed, half, map[string]string{"If-Match": h.Get("ETag")})
+	if code != 200 || saved["validation"].(map[string]any)["valid"] != false {
+		t.Fatalf("save half draft: %d %v", code, saved)
+	}
+	code, m = a.do("GET", "/v1/admin/maps/work-in-progress", ed, "")
+	if code != 200 || m["title"] != "WIP" || m["draft"].(map[string]any)["route"] != nil {
+		t.Errorf("get half draft: %d %v", code, m)
+	}
+}

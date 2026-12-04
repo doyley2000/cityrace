@@ -114,7 +114,7 @@ func (UnimplementedHandler) AdminPublishMap(ctx context.Context, req OptAdminPub
 // the stale save.
 //
 // PUT /v1/admin/maps/{mapId}/draft
-func (UnimplementedHandler) AdminSaveDraft(ctx context.Context, req MapDefinition, params AdminSaveDraftParams) (r AdminSaveDraftRes, _ error) {
+func (UnimplementedHandler) AdminSaveDraft(ctx context.Context, req MapDraft, params AdminSaveDraftParams) (r AdminSaveDraftRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

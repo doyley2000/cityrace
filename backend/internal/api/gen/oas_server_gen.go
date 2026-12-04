@@ -79,7 +79,7 @@ type Handler interface {
 	// the stale save.
 	//
 	// PUT /v1/admin/maps/{mapId}/draft
-	AdminSaveDraft(ctx context.Context, req MapDefinition, params AdminSaveDraftParams) (AdminSaveDraftRes, error)
+	AdminSaveDraft(ctx context.Context, req MapDraft, params AdminSaveDraftParams) (AdminSaveDraftRes, error)
 	// AdminUpdateVersionStatus implements adminUpdateVersionStatus operation.
 	//
 	// Make a version current, or retire it.

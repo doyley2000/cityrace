@@ -287,7 +287,7 @@ paths:
               required: [map_id]
               properties:
                 map_id: {$ref: "#/components/schemas/Slug"}
-                draft: {$ref: "#/components/schemas/MapDefinition"}
+                draft: {$ref: "#/components/schemas/MapDraft"}
                 clone_from:
                   type: object
                   description: Start from an existing published version.
@@ -351,7 +351,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/MapDefinition"}
+            schema: {$ref: "#/components/schemas/MapDraft"}
       responses:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -1137,6 +1137,13 @@ components:
       additionalProperties: true
       description: >-
         Map document conforming to contracts/map-schema.json. Opaque to generated code; validated by internal/mapdef against the JSON Schema.
+    MapDraft:
+      type: object
+      additionalProperties: true
+      description: |
+        A working draft of a map document in authoring form. It may be incomplete: drafts save as-is and the
+        ValidationReport returned with them says what publishing still needs. Published versions and bundles use
+        MapDefinition, which must conform to contracts/map-schema.json.
     Problem:
       type: object
       description: RFC 9457 problem details.
@@ -1241,7 +1248,7 @@ components:
         - type: object
           required: [draft]
           properties:
-            draft: {$ref: "#/components/schemas/MapDefinition"}
+            draft: {$ref: "#/components/schemas/MapDraft"}
             validation: {$ref: "#/components/schemas/ValidationReport"}
     MapVersion:
       type: object
