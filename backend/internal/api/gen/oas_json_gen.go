@@ -8135,6 +8135,64 @@ func (s *MapDefinition) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s MapDraft) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s MapDraft) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes MapDraft from json.
+func (s *MapDraft) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode MapDraft to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode MapDraft")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s MapDraft) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *MapDraft) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *MapVersion) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -9536,21 +9594,21 @@ func (s *OptMapCardTeamRulesSummaryCheckinRule) UnmarshalJSON(data []byte) error
 	return s.Decode(d)
 }
 
-// Encode encodes MapDefinition as json.
-func (o OptMapDefinition) Encode(e *jx.Encoder) {
+// Encode encodes MapDraft as json.
+func (o OptMapDraft) Encode(e *jx.Encoder) {
 	if !o.Set {
 		return
 	}
 	o.Value.Encode(e)
 }
 
-// Decode decodes MapDefinition from json.
-func (o *OptMapDefinition) Decode(d *jx.Decoder) error {
+// Decode decodes MapDraft from json.
+func (o *OptMapDraft) Decode(d *jx.Decoder) error {
 	if o == nil {
-		return errors.New("invalid: unable to decode OptMapDefinition to nil")
+		return errors.New("invalid: unable to decode OptMapDraft to nil")
 	}
 	o.Set = true
-	o.Value = make(MapDefinition)
+	o.Value = make(MapDraft)
 	if err := o.Value.Decode(d); err != nil {
 		return err
 	}
@@ -9558,7 +9616,7 @@ func (o *OptMapDefinition) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s OptMapDefinition) MarshalJSON() ([]byte, error) {
+func (s OptMapDraft) MarshalJSON() ([]byte, error) {
 	if !s.Set {
 		return []byte("null"), nil
 	}
@@ -9568,9 +9626,9 @@ func (s OptMapDefinition) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptMapDefinition) UnmarshalJSON(data []byte) error {
+func (s *OptMapDraft) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
-		*s = OptMapDefinition{}
+		*s = OptMapDraft{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)

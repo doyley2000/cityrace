@@ -2155,7 +2155,7 @@ func (s *Server) handleAdminSaveDraftRequest(args [1]string, argsEscaped bool, w
 		}
 
 		type (
-			Request  = MapDefinition
+			Request  = MapDraft
 			Params   = AdminSaveDraftParams
 			Response = AdminSaveDraftRes
 		)
