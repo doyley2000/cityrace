@@ -62,3 +62,19 @@ SELECT v.map_id, v.version, v.status, v.document, v.bundle, v.bundle_sha256, v.p
 FROM map_versions v JOIN maps m ON m.id = v.map_id
 WHERE v.map_id = $1 AND v.version = $2;
 
+-- name: ListCatalogue :many
+-- Current versions of live maps. With near, sorted by distance to the start;
+-- otherwise by map id. Offset paging (the catalogue is small).
+SELECT v.map_id, v.version, v.document, v.bundle_bytes,
+       -- -1 when near is not given (every row ties, so the order falls back to id).
+       COALESCE(ST_Distance(v.start, ST_SetSRID(ST_MakePoint(sqlc.narg('near_lng')::float8, sqlc.narg('near_lat')::float8), 4326)::geography), -1)::float8 AS distance_m
+FROM maps m JOIN map_versions v ON v.map_id = m.id AND v.version = m.current_version
+WHERE m.archived_at IS NULL AND v.status = 'published' AND v.bundle IS NOT NULL
+  AND (sqlc.narg('city')::text IS NULL OR lower(m.city) = lower(sqlc.narg('city')::text))
+ORDER BY distance_m, m.id
+LIMIT sqlc.arg('lim') OFFSET sqlc.arg('off');
+
+-- name: GetCatalogueEntry :one
+SELECT v.map_id, v.version, v.document, v.bundle_bytes
+FROM maps m JOIN map_versions v ON v.map_id = m.id AND v.version = m.current_version
+WHERE m.id = $1 AND m.archived_at IS NULL AND v.status = 'published' AND v.bundle IS NOT NULL;
