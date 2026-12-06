@@ -44,3 +44,11 @@ sql:
         <<: *go
         out: internal/maps/store
         overrides: *overrides
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/assets/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/assets/store
+        overrides: *overrides

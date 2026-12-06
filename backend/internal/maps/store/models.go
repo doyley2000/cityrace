@@ -10,6 +10,22 @@ import (
 	"github.com/google/uuid"
 )
 
+type AssetUpload struct {
+	ID             uuid.UUID
+	MapID          string
+	AssetID        string
+	Kind           string
+	MimeType       string
+	Bytes          int64
+	DeclaredSha256 *string
+	StorageKey     string
+	Status         string
+	Sha256         *string
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	CompletedAt    *time.Time
+}
+
 type Map struct {
 	ID                string
 	Title             string

@@ -11,12 +11,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/mapdef"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/config"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db"
 	"github.com/doyley2000/cityrace/backend/internal/platform/logging"
+	"github.com/doyley2000/cityrace/backend/internal/platform/s3"
 	"github.com/doyley2000/cityrace/backend/internal/server"
 )
 
@@ -71,6 +73,7 @@ func run() error {
 		Google:   auth.NewOIDCVerifier(ctx, auth.GoogleConfig(cfg.GoogleAudiences)),
 		DevLogin: cfg.DevLoginEnabled,
 		Maps:     maps.NewService(pool, validator),
+		Assets:   assets.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketAssets)),
 	})
 	if err != nil {
 		return err
