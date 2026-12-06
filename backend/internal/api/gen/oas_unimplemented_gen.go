@@ -244,7 +244,9 @@ func (UnimplementedHandler) GetRace(ctx context.Context, params GetRaceParams) (
 // Returns the map document in bundle form (answers hashed, asset `uri`s presigned for 24 h) plus a
 // manifest the client uses to download and verify every asset (sha256) before allowing Start. Supports
 // conditional GET. Clients store the bundle keyed by (map_id, version, bundle_sha256) and may reuse it
-// across races.
+// across races. The ETag is the quoted `bundle_sha256`. A 304 means the content is unchanged but
+// returns no new asset URIs; fetch without If-None-Match when the URIs in the stored bundle have
+// expired (`assets_expire_at`).
 //
 // GET /v1/maps/{mapId}/versions/{version}/bundle
 func (UnimplementedHandler) GetRaceBundle(ctx context.Context, params GetRaceBundleParams) (r GetRaceBundleRes, _ error) {

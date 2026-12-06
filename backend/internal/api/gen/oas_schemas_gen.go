@@ -5959,7 +5959,9 @@ func (*Race) startRaceRes()   {}
 type RaceBundle struct {
 	MapID   Slug `json:"map_id"`
 	Version int  `json:"version"`
-	// SHA-256 of the canonical JSON `document`. Clients send it in `setReady`.
+	// SHA-256 of the canonical JSON bundle-form document as built at publish, before asset `uri`s are
+	// added (they are presigned per download, so they are not part of the hash). Stable for a (map_id,
+	// version). Clients send it in `setReady`.
 	BundleSHA256 string    `json:"bundle_sha256"`
 	GeneratedAt  time.Time `json:"generated_at"`
 	// When presigned asset URLs expire; refetch bundle after.
