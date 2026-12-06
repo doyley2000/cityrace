@@ -110,31 +110,6 @@ func (q *Queries) GetBundle(ctx context.Context, arg GetBundleParams) (GetBundle
 	return i, err
 }
 
-const getCatalogueEntry = `-- name: GetCatalogueEntry :one
-SELECT v.map_id, v.version, v.document, v.bundle_bytes
-FROM maps m JOIN map_versions v ON v.map_id = m.id AND v.version = m.current_version
-WHERE m.id = $1 AND m.archived_at IS NULL AND v.status = 'published' AND v.bundle IS NOT NULL
-`
-
-type GetCatalogueEntryRow struct {
-	MapID       string
-	Version     int32
-	Document    []byte
-	BundleBytes *int64
-}
-
-func (q *Queries) GetCatalogueEntry(ctx context.Context, id string) (GetCatalogueEntryRow, error) {
-	row := q.db.QueryRow(ctx, getCatalogueEntry, id)
-	var i GetCatalogueEntryRow
-	err := row.Scan(
-		&i.MapID,
-		&i.Version,
-		&i.Document,
-		&i.BundleBytes,
-	)
-	return i, err
-}
-
 const getMap = `-- name: GetMap :one
 SELECT id, title, city, draft, draft_revision, published_revision, current_version, archived_at, created_by, updated_by, created_at, updated_at FROM maps WHERE id = $1
 `
@@ -268,67 +243,6 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (M
 		&i.Start,
 	)
 	return i, err
-}
-
-const listCatalogue = `-- name: ListCatalogue :many
-SELECT v.map_id, v.version, v.document, v.bundle_bytes,
-       -- -1 when near is not given (every row ties, so the order falls back to id).
-       COALESCE(ST_Distance(v.start, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography), -1)::float8 AS distance_m
-FROM maps m JOIN map_versions v ON v.map_id = m.id AND v.version = m.current_version
-WHERE m.archived_at IS NULL AND v.status = 'published' AND v.bundle IS NOT NULL
-  AND ($3::text IS NULL OR lower(m.city) = lower($3::text))
-ORDER BY distance_m, m.id
-LIMIT $5 OFFSET $4
-`
-
-type ListCatalogueParams struct {
-	NearLng *float64
-	NearLat *float64
-	City    *string
-	Off     int32
-	Lim     int32
-}
-
-type ListCatalogueRow struct {
-	MapID       string
-	Version     int32
-	Document    []byte
-	BundleBytes *int64
-	DistanceM   float64
-}
-
-// Current versions of live maps. With near, sorted by distance to the start;
-// otherwise by map id. Offset paging (the catalogue is small).
-func (q *Queries) ListCatalogue(ctx context.Context, arg ListCatalogueParams) ([]ListCatalogueRow, error) {
-	rows, err := q.db.Query(ctx, listCatalogue,
-		arg.NearLng,
-		arg.NearLat,
-		arg.City,
-		arg.Off,
-		arg.Lim,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListCatalogueRow
-	for rows.Next() {
-		var i ListCatalogueRow
-		if err := rows.Scan(
-			&i.MapID,
-			&i.Version,
-			&i.Document,
-			&i.BundleBytes,
-			&i.DistanceM,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listMaps = `-- name: ListMaps :many
