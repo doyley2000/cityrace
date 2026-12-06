@@ -1,0 +1,119 @@
+.content:has(.editor) {
+  max-width: none;
+}
+.editor-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.editor-head h1 {
+  margin: 0;
+}
+.editor-head .save {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.editor-body {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 1rem;
+  height: calc(100vh - 11rem);
+  min-height: 480px;
+}
+.editor-side {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.editor-side .panel {
+  background: #fff;
+  border: 1px solid #dde1e8;
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin: 0;
+}
+.editor-side h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+.editor-side label {
+  display: block;
+  margin: 0.3rem 0;
+}
+.editor-side fieldset fieldset {
+  border: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.editor-side p {
+  margin: 0.4rem 0;
+}
+.editor-side button[aria-pressed='true'] {
+  background: #14213d;
+  border-color: #14213d;
+  color: #fff;
+}
+.stop-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.stop-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-radius: 6px;
+}
+.stop-list li.selected {
+  background: #fff4e0;
+}
+.stop-list .plain {
+  flex: 1;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 0.2rem;
+}
+.stop-list .order button {
+  padding: 0.1rem 0.45rem;
+}
+.badge,
+.pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: #3a6ea5;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.map-canvas {
+  border-radius: 8px;
+  overflow: hidden;
+  min-height: 100%;
+}
+.pin {
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+  padding: 0;
+  cursor: grab;
+}
+.pin.selected {
+  background: #fca311;
+  color: #14213d;
+}
+.vertex {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #fff;
+  border: 2px solid #e07a00;
+  cursor: move;
+}

@@ -14,3 +14,5 @@ make web-test                 # typecheck, lint, unit tests
 - `src/lib/schema.ts` validates map documents with Ajv against `contracts/map-schema.json`, imported
   directly. Its tests use the same seed maps and negative fixtures as `make contracts`.
 - Set `VITE_API_BASE_URL` to point a build at a deployed API.
+- The map editor uses OpenFreeMap's free vector style by default (no key). Set `VITE_MAP_STYLE_URL` to
+  any MapLibre style URL to change it.
