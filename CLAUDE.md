@@ -70,8 +70,8 @@ Full target tree with every planned package: `docs/architecture/repo-blueprint.m
   not wall-clock. See ADR-0003.
 * **Answers never ship in plaintext** to clients; bundles carry salted SHA-256 hashes. The normalisation
   function is defined once in `map-schema.json#/$defs/AnswerSpec` and has a reference implementation in
-  `scripts/validate_contracts.py`. Go, Swift, Kotlin and TS implementations must pass the shared vectors in
-  `contracts/examples/answer-normalization-vectors.json` (added in B3).
+  `scripts/reference_impl.py`. Go, Swift, Kotlin and TS implementations must pass the shared vectors in
+  `contracts/examples/answer-normalization-vectors.json`.
 * **Published map versions are immutable.** Races pin `(map_id, map_version)`. Leaderboards are per version.
 * **Realtime is best-effort.** Never put a durable fact only on the WebSocket.
 * **Privacy:** live pins are shared only with teammates during an active race; breadcrumbs are retained per
@@ -160,6 +160,7 @@ make help                 # list everything
 cp .env.example .env
 make up                   # Postgres/PostGIS :5432, MinIO :9000 (console :9001), buckets created
 make contracts            # lint + validate contracts (needs node 22 + python3 + jsonschema)
+python3 scripts/gen_vectors.py   # regenerate shared test vectors after changing reference_impl.py
 make backend-test         # after B1
 make codegen              # regenerate Go server code after editing contracts/api.yaml
 make backend-run          # API on :8080 (after B1)
