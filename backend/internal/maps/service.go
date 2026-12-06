@@ -17,6 +17,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/doyley2000/cityrace/backend/internal/answer"
+	"github.com/doyley2000/cityrace/backend/internal/assets"
+	"github.com/doyley2000/cityrace/backend/internal/bundles"
 	"github.com/doyley2000/cityrace/backend/internal/mapdef"
 	"github.com/doyley2000/cityrace/backend/internal/maps/store"
 )
@@ -69,13 +72,19 @@ type Version struct {
 	Status string
 }
 
-type Service struct {
-	pool *pgxpool.Pool
-	v    *mapdef.Validator
+// AssetVerifier reports which storage keys hold verified uploads (*assets.Service).
+type AssetVerifier interface {
+	Verified(ctx context.Context, keys []string) (map[string]assets.Verified, error)
 }
 
-func NewService(pool *pgxpool.Pool, v *mapdef.Validator) *Service {
-	return &Service{pool: pool, v: v}
+type Service struct {
+	pool   *pgxpool.Pool
+	v      *mapdef.Validator
+	assets AssetVerifier
+}
+
+func NewService(pool *pgxpool.Pool, v *mapdef.Validator, a AssetVerifier) *Service {
+	return &Service{pool: pool, v: v, assets: a}
 }
 
 // actor is the user recorded as editor/publisher; uuid.Nil (the seed loader) records none.
@@ -225,7 +234,9 @@ type PublishParams struct {
 	MakeCurrent  bool
 }
 
-// Publish freezes the draft (at ifMatch) as version previous+1.
+// Publish freezes the draft (at ifMatch) as version previous+1: asset bytes and
+// sha256 come from their verified uploads, and the offline bundle is built with
+// fresh answer salts.
 func (s *Service) Publish(ctx context.Context, id, ifMatch string, p PublishParams, by uuid.UUID) (Version, error) {
 	rev, ok := parseETag(ifMatch)
 	if !ok {
@@ -260,14 +271,24 @@ func (s *Service) Publish(ctx context.Context, id, ifMatch string, p PublishPara
 		if err != nil {
 			return err
 		}
+		doc, err = s.freeze(ctx, doc)
+		if err != nil {
+			return err
+		}
+		b, err := bundles.Build(doc, func(string) string { return answer.NewSalt() })
+		if err != nil {
+			return fmt.Errorf("build bundle: %w", err)
+		}
 		var sv struct {
 			SchemaVersion string `json:"schema_version"`
 		}
 		_ = json.Unmarshal(doc, &sv)
+		start := startPoint(doc)
 		sum := sha256.Sum256(doc)
 		v, err := q.InsertVersion(ctx, store.InsertVersionParams{
 			MapID: id, Version: next, SchemaVersion: sv.SchemaVersion, Document: doc,
 			DocumentSha256: hex.EncodeToString(sum[:]), ReleaseNotes: p.ReleaseNotes, PublishedBy: actor(by),
+			Bundle: b.Document, BundleSha256: &b.SHA256, BundleBytes: &b.Bytes, StartLat: start.Lat, StartLng: start.Lng,
 		})
 		if err != nil {
 			return fmt.Errorf("insert version: %w", err)
@@ -398,9 +419,11 @@ func (s *Service) Seed(ctx context.Context, id string, doc []byte) (string, erro
 			if err != nil {
 				return "", err
 			}
-			sum := sha256.Sum256(canon)
-			if hex.EncodeToString(sum[:]) == vs[0].DocumentSha256 {
-				return "unchanged", nil
+			if frozen, err := s.freeze(ctx, canon); err == nil { // on error, publish below reports it
+				sum := sha256.Sum256(frozen)
+				if hex.EncodeToString(sum[:]) == vs[0].DocumentSha256 {
+					return "unchanged", nil
+				}
 			}
 		}
 		if m, _, err = s.SaveDraft(ctx, id, m.ETag, draft, uuid.Nil); err != nil {
