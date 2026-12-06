@@ -602,6 +602,8 @@ paths:
         Returns the map document in **bundle form** (answers hashed, asset `uri`s presigned for 24 h) plus a manifest the client
         uses to download and verify every asset (sha256) before allowing Start. Supports conditional GET.
         Clients store the bundle keyed by (map_id, version, bundle_sha256) and may reuse it across races.
+        The ETag is the quoted `bundle_sha256`. A 304 means the content is unchanged but returns no new asset URIs;
+        fetch without If-None-Match when the URIs in the stored bundle have expired (`assets_expire_at`).
       parameters:
         - name: If-None-Match
           in: header
@@ -1298,7 +1300,10 @@ components:
       properties:
         map_id: {$ref: "#/components/schemas/Slug"}
         version: {type: integer}
-        bundle_sha256: {type: string, description: "SHA-256 of the canonical JSON `document`. Clients send it in `setReady`."}
+        bundle_sha256:
+          type: string
+          description: >-
+            SHA-256 of the canonical JSON bundle-form document as built at publish, before asset `uri`s are added (they are presigned per download, so they are not part of the hash). Stable for a (map_id, version). Clients send it in `setReady`.
         generated_at: {type: string, format: date-time}
         assets_expire_at: {type: string, format: date-time, description: "When presigned asset URLs expire; refetch bundle after."}
         document: {$ref: "#/components/schemas/MapDefinition"}
