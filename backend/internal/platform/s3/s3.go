@@ -139,3 +139,14 @@ func notFound(err error, op string) error {
 	}
 	return fmt.Errorf("%s object: %w", op, err)
 }
+
+// EnsureBucket creates the bucket if it does not exist (tests and local setup).
+func (c *Client) EnsureBucket(ctx context.Context) error {
+	if _, err := c.s3.HeadBucket(ctx, &awss3.HeadBucketInput{Bucket: &c.bucket}); err == nil {
+		return nil
+	}
+	if _, err := c.s3.CreateBucket(ctx, &awss3.CreateBucketInput{Bucket: &c.bucket}); err != nil {
+		return fmt.Errorf("create bucket %s: %w", c.bucket, err)
+	}
+	return nil
+}

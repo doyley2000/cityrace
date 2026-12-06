@@ -20,12 +20,16 @@ func Assets() *s3.Client {
 	return s3.New(c.S3, c.S3.BucketAssets)
 }
 
-// Require skips the test when no object storage is configured.
+// Require skips the test when no object storage is configured, and creates
+// the bucket if needed (CI starts a bare MinIO).
 func Require(t *testing.T) *s3.Client {
 	t.Helper()
 	c := Assets()
 	if c == nil {
 		t.Skip("S3_ENDPOINT not set; run `make up` and use .env.example")
+	}
+	if err := c.EnsureBucket(t.Context()); err != nil {
+		t.Fatalf("object storage: %v", err)
 	}
 	return c
 }
