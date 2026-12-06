@@ -32,7 +32,7 @@ func Pool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("migrate: %v", err)
 	}
 	// Add new domain tables here as migrations land.
-	if _, err := pool.Exec(ctx, `TRUNCATE users, user_identities, refresh_tokens, maps, map_versions CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `TRUNCATE users, user_identities, refresh_tokens, maps, map_versions, asset_uploads CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 	return pool

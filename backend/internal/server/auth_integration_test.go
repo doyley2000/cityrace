@@ -12,12 +12,24 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/contracttest"
 	"github.com/doyley2000/cityrace/backend/internal/mapdef"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db/dbtest"
+	"github.com/doyley2000/cityrace/backend/internal/platform/s3/s3test"
 )
+
+// assetsService is nil without local object storage; asset tests then skip.
+func assetsService(pool *pgxpool.Pool) *assets.Service {
+	if b := s3test.Assets(); b != nil {
+		return assets.NewService(pool, b)
+	}
+	return nil
+}
 
 // fakeVerifier accepts the token "good:<subject>" and rejects everything else.
 type fakeVerifier struct{ provider string }
@@ -49,6 +61,7 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 		Apple: fakeVerifier{auth.ProviderApple}, Google: fakeVerifier{auth.ProviderGoogle},
 		DevLogin: devLogin,
 		Maps:     maps.NewService(pool, v),
+		Assets:   assetsService(pool),
 	})
 	if err != nil {
 		t.Fatal(err)
