@@ -30,8 +30,8 @@ cityrace/
 │       ├── nyc-midtown-to-the-park.bundle.json   generated bundle form (hashed answers)
 │       ├── realtime/*.json            valid socket frames
 │       ├── invalid/*.json             negative fixtures (must fail)
-│       ├── answer-normalization-vectors.json      [B3]
-│       ├── geofence-vectors.json                  [B3]
+│       ├── answer-normalization-vectors.json      [C1]
+│       ├── geofence-vectors.json                  [C1]
 │       └── scoring-scenarios.json                 [B5]
 │
 ├── backend/                           [B1..B9]

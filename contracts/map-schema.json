@@ -596,7 +596,7 @@
     },
 
     "AnswerSpec": {
-      "description": "Authoring form uses `accepted_answers` (plaintext). The server converts to bundle form (`accepted_answer_hashes` = hex(sha256(salt + normalize(answer)))) so clients can grade offline without shipping plaintext. Normalisation: Unicode NFKC, lowercase, trim, collapse whitespace, strip punctuation [.,!?'\"-], strip leading articles (a/an/the) when `strip_articles`.",
+      "description": "Authoring form uses `accepted_answers` (plaintext). The server converts to bundle form (`accepted_answer_hashes` = hex(sha256(salt + normalize(answer)))) so clients can grade offline without shipping plaintext. Normalisation (executable spec: scripts/reference_impl.py, vectors: contracts/examples/answer-normalization-vectors.json): Unicode NFKC; lowercase; hyphens/dashes become spaces; remove . , ! ? : ; ' \" ` ( ) and typographic quotes; collapse whitespace and trim; if `strip_articles`, remove one leading a/an/the.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -615,7 +615,7 @@
         "salt": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16,64}$" },
         "strip_articles": { "type": "boolean", "default": true },
         "numeric_tolerance": {
-          "description": "answer_format = numeric: accept |given - expected| <= tolerance. Numeric answers are graded server-side on sync when hashed.",
+          "description": "answer_format = numeric: accept |given - expected| <= tolerance. Numeric parsing does NOT use the text normalisation (see reference_impl.numeric_match). With a non-zero tolerance, hashed bundles cannot grade offline; the client marks the attempt pending and the server grades on sync.",
           "type": "number",
           "minimum": 0
         }
