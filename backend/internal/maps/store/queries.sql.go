@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -69,6 +70,46 @@ func (q *Queries) CreateMap(ctx context.Context, arg CreateMapParams) (Map, erro
 	return i, err
 }
 
+const getBundle = `-- name: GetBundle :one
+SELECT v.map_id, v.version, v.status, v.document, v.bundle, v.bundle_sha256, v.published_at,
+       m.archived_at
+FROM map_versions v JOIN maps m ON m.id = v.map_id
+WHERE v.map_id = $1 AND v.version = $2
+`
+
+type GetBundleParams struct {
+	MapID   string
+	Version int32
+}
+
+type GetBundleRow struct {
+	MapID        string
+	Version      int32
+	Status       string
+	Document     []byte
+	Bundle       []byte
+	BundleSha256 *string
+	PublishedAt  time.Time
+	ArchivedAt   *time.Time
+}
+
+// A version's stored bundle with what the download needs to decide 404/410.
+func (q *Queries) GetBundle(ctx context.Context, arg GetBundleParams) (GetBundleRow, error) {
+	row := q.db.QueryRow(ctx, getBundle, arg.MapID, arg.Version)
+	var i GetBundleRow
+	err := row.Scan(
+		&i.MapID,
+		&i.Version,
+		&i.Status,
+		&i.Document,
+		&i.Bundle,
+		&i.BundleSha256,
+		&i.PublishedAt,
+		&i.ArchivedAt,
+	)
+	return i, err
+}
+
 const getMap = `-- name: GetMap :one
 SELECT id, title, city, draft, draft_revision, published_revision, current_version, archived_at, created_by, updated_by, created_at, updated_at FROM maps WHERE id = $1
 `
@@ -118,7 +159,7 @@ func (q *Queries) GetMapForUpdate(ctx context.Context, id string) (Map, error) {
 }
 
 const getVersion = `-- name: GetVersion :one
-SELECT map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at FROM map_versions WHERE map_id = $1 AND version = $2
+SELECT map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at, bundle, bundle_sha256, bundle_bytes, start FROM map_versions WHERE map_id = $1 AND version = $2
 `
 
 type GetVersionParams struct {
@@ -139,14 +180,20 @@ func (q *Queries) GetVersion(ctx context.Context, arg GetVersionParams) (MapVers
 		&i.ReleaseNotes,
 		&i.PublishedBy,
 		&i.PublishedAt,
+		&i.Bundle,
+		&i.BundleSha256,
+		&i.BundleBytes,
+		&i.Start,
 	)
 	return i, err
 }
 
 const insertVersion = `-- name: InsertVersion :one
-INSERT INTO map_versions (map_id, version, schema_version, document, document_sha256, release_notes, published_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at
+INSERT INTO map_versions (map_id, version, schema_version, document, document_sha256, release_notes, published_by,
+                          bundle, bundle_sha256, bundle_bytes, start)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        ST_SetSRID(ST_MakePoint($11::float8, $12::float8), 4326)::geography)
+RETURNING map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at, bundle, bundle_sha256, bundle_bytes, start
 `
 
 type InsertVersionParams struct {
@@ -157,6 +204,11 @@ type InsertVersionParams struct {
 	DocumentSha256 string
 	ReleaseNotes   *string
 	PublishedBy    *uuid.UUID
+	Bundle         []byte
+	BundleSha256   *string
+	BundleBytes    *int64
+	StartLng       float64
+	StartLat       float64
 }
 
 func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (MapVersion, error) {
@@ -168,6 +220,11 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (M
 		arg.DocumentSha256,
 		arg.ReleaseNotes,
 		arg.PublishedBy,
+		arg.Bundle,
+		arg.BundleSha256,
+		arg.BundleBytes,
+		arg.StartLng,
+		arg.StartLat,
 	)
 	var i MapVersion
 	err := row.Scan(
@@ -180,6 +237,10 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (M
 		&i.ReleaseNotes,
 		&i.PublishedBy,
 		&i.PublishedAt,
+		&i.Bundle,
+		&i.BundleSha256,
+		&i.BundleBytes,
+		&i.Start,
 	)
 	return i, err
 }
@@ -233,7 +294,7 @@ func (q *Queries) ListMaps(ctx context.Context, arg ListMapsParams) ([]Map, erro
 }
 
 const listVersions = `-- name: ListVersions :many
-SELECT map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at FROM map_versions WHERE map_id = $1 ORDER BY version DESC
+SELECT map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at, bundle, bundle_sha256, bundle_bytes, start FROM map_versions WHERE map_id = $1 ORDER BY version DESC
 `
 
 func (q *Queries) ListVersions(ctx context.Context, mapID string) ([]MapVersion, error) {
@@ -255,6 +316,10 @@ func (q *Queries) ListVersions(ctx context.Context, mapID string) ([]MapVersion,
 			&i.ReleaseNotes,
 			&i.PublishedBy,
 			&i.PublishedAt,
+			&i.Bundle,
+			&i.BundleSha256,
+			&i.BundleBytes,
+			&i.Start,
 		); err != nil {
 			return nil, err
 		}
@@ -360,7 +425,7 @@ func (q *Queries) SetCurrentVersion(ctx context.Context, arg SetCurrentVersionPa
 }
 
 const setVersionStatus = `-- name: SetVersionStatus :one
-UPDATE map_versions SET status = $3 WHERE map_id = $1 AND version = $2 RETURNING map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at
+UPDATE map_versions SET status = $3 WHERE map_id = $1 AND version = $2 RETURNING map_id, version, status, schema_version, document, document_sha256, release_notes, published_by, published_at, bundle, bundle_sha256, bundle_bytes, start
 `
 
 type SetVersionStatusParams struct {
@@ -382,6 +447,10 @@ func (q *Queries) SetVersionStatus(ctx context.Context, arg SetVersionStatusPara
 		&i.ReleaseNotes,
 		&i.PublishedBy,
 		&i.PublishedAt,
+		&i.Bundle,
+		&i.BundleSha256,
+		&i.BundleBytes,
+		&i.Start,
 	)
 	return i, err
 }

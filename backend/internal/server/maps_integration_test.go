@@ -23,6 +23,27 @@ func (a *authHarness) signIn(email string, roles ...string) string {
 	return str(s, "access_token")
 }
 
+// adoptSeedAssets gives every seed asset a verified placeholder upload, as cmd/seed does locally.
+func (a *authHarness) adoptSeedAssets() {
+	a.t.Helper()
+	var d struct {
+		Assets []struct {
+			ID         string `json:"id"`
+			Kind       string `json:"kind"`
+			MimeType   string `json:"mime_type"`
+			StorageKey string `json:"storage_key"`
+		} `json:"assets"`
+	}
+	if err := json.Unmarshal([]byte(seedDraft(a.t)), &d); err != nil {
+		a.t.Fatal(err)
+	}
+	for _, x := range d.Assets {
+		if err := a.assets.Adopt(a.t.Context(), seedMapID, x.ID, x.Kind, x.MimeType, x.StorageKey, true); err != nil {
+			a.t.Fatal(err)
+		}
+	}
+}
+
 func seedDraft(t *testing.T) string {
 	b, err := os.ReadFile("../../../docs/seed-maps/" + seedMapID + ".json")
 	if err != nil {
@@ -89,10 +110,15 @@ func TestAdminMapsLifecycle(t *testing.T) {
 		t.Errorf("publish invalid: %d %v", code, p)
 	}
 
-	// Fix and publish v1.
+	// Fix the draft; publishing still needs its assets uploaded.
 	if code, _, _ := a.doH("PUT", path+"/draft", ed, seedDraft(t), map[string]string{"If-Match": `"r2"`}); code != 200 {
 		t.Fatalf("fix save: %d", code)
 	}
+	code, p, _ = a.doH("POST", path+"/publish", ed, "", map[string]string{"If-Match": `"r3"`})
+	if code != 422 || p["code"] != "draft_invalid" || p["errors"].([]any)[0].(map[string]any)["rule"] != "asset_not_uploaded" {
+		t.Errorf("publish without uploaded assets: %d %v", code, p)
+	}
+	a.adoptSeedAssets()
 	if code, p, _ := a.doH("POST", path+"/publish", ed, "", nil); code != 428 {
 		t.Errorf("publish without If-Match: %d %v", code, p)
 	}

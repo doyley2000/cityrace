@@ -51,6 +51,10 @@ type MapVersion struct {
 	ReleaseNotes   *string
 	PublishedBy    *uuid.UUID
 	PublishedAt    time.Time
+	Bundle         []byte
+	BundleSha256   *string
+	BundleBytes    *int64
+	Start          interface{}
 }
 
 type RefreshToken struct {

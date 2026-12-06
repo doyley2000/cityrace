@@ -178,3 +178,46 @@ func (s *Service) Verified(ctx context.Context, keys []string) (map[string]Verif
 	}
 	return out, nil
 }
+
+// Adopt records the object at key as a verified upload of asset assetID, so a
+// map that names key can publish. It is for the seed loader: if the object is
+// missing and placeholder is true, it first writes a small placeholder object
+// (local dev has no real seed media). Adopting a key that is already ready is
+// a no-op. The type sniff is skipped: the bytes did not come through an upload.
+func (s *Service) Adopt(ctx context.Context, mapID, assetID, kind, mimeType, key string, placeholder bool) error {
+	if v, err := s.Verified(ctx, []string{key}); err != nil {
+		return err
+	} else if _, ok := v[key]; ok {
+		return nil
+	}
+	if _, err := s.bucket.Size(ctx, key); errors.Is(err, s3.ErrNotFound) && placeholder {
+		if err := s.bucket.Put(ctx, key, mimeType, []byte("cityrace placeholder for "+key+"\n")); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	body, err := s.bucket.Open(ctx, key)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = body.Close() }()
+	h := sha256.New()
+	n, err := io.Copy(h, body)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", key, err)
+	}
+	sum := hex.EncodeToString(h.Sum(nil))
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		u, err := q.CreateUpload(ctx, store.CreateUploadParams{
+			ID: uuid.Must(uuid.NewV7()), MapID: mapID, AssetID: assetID, Kind: kind, MimeType: mimeType,
+			Bytes: n, StorageKey: key,
+		})
+		if err != nil {
+			return fmt.Errorf("record %s: %w", key, err)
+		}
+		_, err = q.MarkReady(ctx, store.MarkReadyParams{ID: u.ID, Sha256: &sum})
+		return err
+	})
+}

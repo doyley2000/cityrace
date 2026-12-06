@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/mapdef"
 	"github.com/doyley2000/cityrace/backend/internal/maps/store"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db/dbtest"
@@ -29,7 +30,20 @@ func newService(t *testing.T) (*Service, *pgxpool.Pool, uuid.UUID) {
 	if _, err := pool.Exec(t.Context(), `INSERT INTO users (id, display_name, roles) VALUES ($1, 'Ed', ARRAY['player','editor'])`, editor); err != nil {
 		t.Fatal(err)
 	}
-	return NewService(pool, v), pool, editor
+	return NewService(pool, v, allUploaded{}), pool, editor
+}
+
+// allUploaded treats every storage key as a verified upload (asset uploads
+// themselves are tested in internal/server against MinIO).
+type allUploaded struct{}
+
+func (allUploaded) Verified(_ context.Context, keys []string) (map[string]assets.Verified, error) {
+	out := map[string]assets.Verified{}
+	for _, k := range keys {
+		s := sha256.Sum256([]byte(k))
+		out[k] = assets.Verified{Bytes: 1000, SHA256: hex.EncodeToString(s[:])}
+	}
+	return out, nil
 }
 
 func seedDoc(t *testing.T) []byte {

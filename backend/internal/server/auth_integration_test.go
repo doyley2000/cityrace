@@ -12,24 +12,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
+	"github.com/doyley2000/cityrace/backend/internal/bundles"
 	"github.com/doyley2000/cityrace/backend/internal/contracttest"
 	"github.com/doyley2000/cityrace/backend/internal/mapdef"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db/dbtest"
 	"github.com/doyley2000/cityrace/backend/internal/platform/s3/s3test"
 )
-
-// assetsService is nil without local object storage; asset tests then skip.
-func assetsService(pool *pgxpool.Pool) *assets.Service {
-	if b := s3test.Assets(); b != nil {
-		return assets.NewService(pool, b)
-	}
-	return nil
-}
 
 // fakeVerifier accepts the token "good:<subject>" and rejects everything else.
 type fakeVerifier struct{ provider string }
@@ -44,12 +35,14 @@ func (f fakeVerifier) Verify(_ context.Context, tok, _ string) (auth.Identity, e
 }
 
 type authHarness struct {
-	t *testing.T
-	h http.Handler
+	t      *testing.T
+	h      http.Handler
+	assets *assets.Service
 }
 
 func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 	pool := dbtest.Pool(t)
+	as := assets.NewService(pool, s3test.Require(t))
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	v, err := mapdef.New()
 	if err != nil {
@@ -60,13 +53,14 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 		Auth:  auth.NewService(pool, auth.NewSigner(key, "cityrace-test")),
 		Apple: fakeVerifier{auth.ProviderApple}, Google: fakeVerifier{auth.ProviderGoogle},
 		DevLogin: devLogin,
-		Maps:     maps.NewService(pool, v),
-		Assets:   assetsService(pool),
+		Maps:     maps.NewService(pool, v, as),
+		Assets:   as,
+		Bundles:  bundles.NewService(pool, as.Bucket()),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &authHarness{t: t, h: h}
+	return &authHarness{t: t, h: h, assets: as}
 }
 
 // do sends a request, checks it against the contract and decodes the JSON body.

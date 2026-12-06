@@ -40,8 +40,10 @@ UPDATE maps SET current_version = $2, updated_by = $3 WHERE id = $1;
 SELECT COALESCE(MAX(version), 0)::integer + 1 FROM map_versions WHERE map_id = $1;
 
 -- name: InsertVersion :one
-INSERT INTO map_versions (map_id, version, schema_version, document, document_sha256, release_notes, published_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO map_versions (map_id, version, schema_version, document, document_sha256, release_notes, published_by,
+                          bundle, bundle_sha256, bundle_bytes, start)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        ST_SetSRID(ST_MakePoint(sqlc.arg('start_lng')::float8, sqlc.arg('start_lat')::float8), 4326)::geography)
 RETURNING *;
 
 -- name: ListVersions :many
@@ -52,3 +54,11 @@ SELECT * FROM map_versions WHERE map_id = $1 AND version = $2;
 
 -- name: SetVersionStatus :one
 UPDATE map_versions SET status = $3 WHERE map_id = $1 AND version = $2 RETURNING *;
+
+-- name: GetBundle :one
+-- A version's stored bundle with what the download needs to decide 404/410.
+SELECT v.map_id, v.version, v.status, v.document, v.bundle, v.bundle_sha256, v.published_at,
+       m.archived_at
+FROM map_versions v JOIN maps m ON m.id = v.map_id
+WHERE v.map_id = $1 AND v.version = $2;
+

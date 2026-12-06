@@ -17,6 +17,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/api/gen"
 	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
+	"github.com/doyley2000/cityrace/backend/internal/bundles"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 )
@@ -36,8 +37,9 @@ type Deps struct {
 	Google   auth.IDTokenVerifier // Google Sign-In
 	DevLogin bool                 // POST /v1/auth/dev enabled (local only)
 
-	Maps   *maps.Service   // admin map authoring (B3)
-	Assets *assets.Service // admin asset uploads (B3)
+	Maps    *maps.Service    // admin map authoring (B3)
+	Assets  *assets.Service  // admin asset uploads (B3)
+	Bundles *bundles.Service // offline race bundles (B3)
 }
 
 // New returns the root HTTP handler.
