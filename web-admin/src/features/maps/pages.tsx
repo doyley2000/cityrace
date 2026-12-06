@@ -1,7 +1,12 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, lazy, Suspense, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { problemMessage } from '../../api/client'
-import { type MapSummary, useArchiveMap, useCreateMap, useMap, useMapList } from './api'
+import { type MapSummary, useArchiveMap, useCreateMap, useMapList } from './api'
+
+// MapLibre is large, so the editor loads only when a map is opened.
+const MapEditor = lazy(() =>
+  import('../editor/canvas/MapEditor').then((m) => ({ default: m.MapEditor })),
+)
 
 const SLUG = '^[a-z0-9]+(-[a-z0-9]+)*$'
 
@@ -126,36 +131,9 @@ function CreateMapForm() {
 
 export function MapEditorPage() {
   const { mapId = '' } = useParams()
-  const map = useMap(mapId)
-  if (map.isPending) return <p>Loading…</p>
-  if (map.isError) {
-    return (
-      <p role="alert" className="bad">
-        {problemMessage(map.error)}
-      </p>
-    )
-  }
-  const issues = map.data.validation?.issues ?? []
   return (
-    <section>
-      <h1>{map.data.title}</h1>
-      <p className="muted">
-        {map.data.map_id} · {map.data.status}
-        {map.data.current_version != null && ` · live version ${map.data.current_version}`}
-      </p>
-      <h2>Ready to publish?</h2>
-      {issues.length === 0 ? (
-        <p className="good">Yes, the draft passes validation.</p>
-      ) : (
-        <ul>
-          {issues.map((i) => (
-            <li key={`${i.path}:${i.message}`}>
-              <code>{i.path || '/'}</code> {i.message}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="muted">The map editor arrives in W3.</p>
-    </section>
+    <Suspense fallback={<p>Loading editor…</p>}>
+      <MapEditor mapId={mapId} />
+    </Suspense>
   )
 }

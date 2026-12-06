@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { components } from '../../api/generated/schema'
 
@@ -18,19 +18,6 @@ export function useMapList(q: string) {
       return data
     },
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-  })
-}
-
-export function useMap(mapId: string) {
-  return useQuery({
-    queryKey: ['admin-map', mapId],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/v1/admin/maps/{mapId}', {
-        params: { path: { mapId } },
-      })
-      if (error) throw error
-      return data
-    },
   })
 }
 
