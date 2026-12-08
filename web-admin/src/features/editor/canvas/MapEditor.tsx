@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { problemMessage } from '../../../api/client'
 import { validateMap } from '../../../lib/schema'
+import { AssetsPanel } from '../../assets/AssetsPanel'
+import { RulesPanel } from '../rules/RulesPanel'
+import { StopContent } from '../stop/StopContent'
 import { type AdminMap, type ValidationReport, useEditableMap, useSaveDraft } from './api'
 import { defaultRadius, effectiveRadius, isPolygon, pinLabel, titleText } from './geo'
 import { MapCanvas } from './MapCanvas'
@@ -41,7 +44,9 @@ function Editor(props: { map: AdminMap; etag: string; onReload: () => unknown })
   const [state, dispatch] = useReducer(editorReducer, map.draft as Draft, initialState)
   const [etag, setEtag] = useState(props.etag)
   const [report, setReport] = useState<ValidationReport | undefined>(map.validation)
+  const [tab, setTab] = useState<Tab>('stops')
   const save = useSaveDraft(map.map_id)
+  const edit = useCallback((f: (d: Draft) => Draft) => dispatch({ type: 'edit', edit: f }), [])
   const { doc, dirty, tool, drawing, selectedId } = state
   const stops = stopsOf(doc)
   const selected = stops.find((s) => s.id === selectedId)
@@ -111,10 +116,27 @@ function Editor(props: { map: AdminMap; etag: string; onReload: () => unknown })
 
       <div className="editor-body">
         <aside className="editor-side">
-          <Toolbar state={state} dispatch={dispatch} />
-          <RoutePanel doc={doc} dispatch={dispatch} />
-          <StopList state={state} dispatch={dispatch} />
-          {selected && <StopPanel doc={doc} stop={selected} tool={tool} dispatch={dispatch} />}
+          <div className="editor-tabs" role="tablist" aria-label="Editor sections">
+            {TABS.map(([id, name]) => (
+              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          {tab === 'stops' && (
+            <>
+              <Toolbar state={state} dispatch={dispatch} />
+              <RoutePanel doc={doc} dispatch={dispatch} />
+              <StopList state={state} dispatch={dispatch} />
+              {selected && (
+                <StopPanel doc={doc} stop={selected} tool={tool} dispatch={dispatch}>
+                  <StopContent doc={doc} stop={selected} mapId={map.map_id} edit={edit} />
+                </StopPanel>
+              )}
+            </>
+          )}
+          {tab === 'rules' && <RulesPanel doc={doc} edit={edit} />}
+          {tab === 'assets' && <AssetsPanel doc={doc} edit={edit} />}
           <Readiness doc={doc} report={dirty ? undefined : report} />
         </aside>
         <MapCanvas
@@ -138,6 +160,13 @@ function Editor(props: { map: AdminMap; etag: string; onReload: () => unknown })
 }
 
 type Dispatch = (a: EditorAction) => void
+
+type Tab = 'stops' | 'rules' | 'assets'
+const TABS: readonly (readonly [Tab, string])[] = [
+  ['stops', 'Stops'],
+  ['rules', 'Rules'],
+  ['assets', 'Assets'],
+]
 
 function Toolbar({ state, dispatch }: { state: EditorState; dispatch: Dispatch }) {
   const { tool, drawing, selectedId } = state
@@ -293,7 +322,13 @@ function StopList({ state, dispatch }: { state: EditorState; dispatch: Dispatch 
   )
 }
 
-function StopPanel(props: { doc: Draft; stop: Stop; tool: string; dispatch: Dispatch }) {
+function StopPanel(props: {
+  doc: Draft
+  stop: Stop
+  tool: string
+  dispatch: Dispatch
+  children?: ReactNode
+}) {
   const { doc, stop, dispatch } = props
   const polygon = isPolygon(stop)
   const inherits = stop.geofence?.radius_m == null
@@ -378,6 +413,7 @@ function StopPanel(props: { doc: Draft; stop: Stop; tool: string; dispatch: Disp
           </>
         )}
       </fieldset>
+      {props.children}
       <button className="danger" onClick={() => dispatch({ type: 'remove-stop', id: stop.id })}>
         Delete stop
       </button>
@@ -405,7 +441,6 @@ function Readiness({ doc, report }: { doc: Draft; report: ValidationReport | und
           </span>
         )}
       </summary>
-      <p className="muted">Stop content and rules are edited in the next editor release.</p>
       <ul>
         {all.map(([key, i]) => (
           <li key={key}>

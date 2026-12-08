@@ -1,0 +1,64 @@
+.editor-side .section {
+  border-top: 1px solid #dde1e8;
+  padding: 0.5rem 0;
+}
+.editor-side .section > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.editor-side input[type='text'],
+.editor-side textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.editor-side input[type='number'] {
+  width: 5.5rem;
+}
+.editor-side .row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.25rem 0;
+}
+.editor-side .row input[type='text'] {
+  flex: 1;
+}
+.editor-side .cards {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.editor-side .cards > li {
+  border: 1px solid #dde1e8;
+  border-radius: 6px;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.editor-side .asset-field input[type='file'] {
+  max-width: 100%;
+}
+.editor-side .asset-list {
+  list-style: none;
+  padding: 0;
+}
+.editor-side .asset-list li {
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+.editor-tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+.editor-tabs button[aria-selected='true'] {
+  font-weight: 600;
+  border-bottom: 2px solid #fca311;
+}
+.editor-side .rule {
+  border: 1px solid #dde1e8;
+  border-radius: 6px;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+}

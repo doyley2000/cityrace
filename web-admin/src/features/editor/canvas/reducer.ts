@@ -42,6 +42,8 @@ export type EditorAction =
   | { type: 'finish-zone' }
   | { type: 'cancel-zone' }
   | { type: 'move-vertex'; id: string; index: number; at: LatLng }
+  /** Content and rules edits: a pure function of the draft (features/editor/{stop,rules}). */
+  | { type: 'edit'; edit: (doc: Draft) => Draft }
 
 export function initialState(doc: Draft): EditorState {
   return { doc, selectedId: null, tool: 'select', drawing: [], dirty: false }
@@ -217,6 +219,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'cancel-zone':
       return { ...state, tool: 'select', drawing: [] }
+
+    case 'edit': {
+      const doc = action.edit(state.doc)
+      return doc === state.doc ? state : { ...state, doc, dirty: true }
+    }
 
     case 'move-vertex':
       return updateStop(state, action.id, (s) => {

@@ -17,7 +17,7 @@
 }
 .editor-body {
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 380px 1fr;
   gap: 1rem;
   height: calc(100vh - 11rem);
   min-height: 480px;
