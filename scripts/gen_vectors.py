@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import reference_engine as engine
 import reference_impl as ref
+import scoring_scenarios
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "contracts" / "examples"
@@ -142,7 +144,16 @@ def main() -> None:
                                       "now_ms": now, "fixes": fixes,
                                       "expected": {"best_distance_m": r(out["best_distance_m"]), "allowed": out["allowed"]}})
 
-    for name, doc in (("answer-normalization-vectors.json", norm), ("geofence-vectors.json", geo)):
+    scoring = {
+        "description": "Race engine scenarios. Spec: scripts/reference_engine.py (read its docstring first). "
+                       "Apply `events` in order to a race over `map` with racers `users`; every verdict in "
+                       "`expected.results` and the whole end state must match exactly. `refresh` entries are "
+                       "re-evaluation ticks, not wire events, and have no verdict.",
+        "scenarios": [{**sc, "expected": engine.run_scenario(sc)} for sc in scoring_scenarios.build()],
+    }
+
+    for name, doc in (("answer-normalization-vectors.json", norm), ("geofence-vectors.json", geo),
+                      ("scoring-scenarios.json", scoring)):
         (OUT / name).write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
         print("wrote", (OUT / name).relative_to(ROOT))
 
