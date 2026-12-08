@@ -98,4 +98,7 @@ private func server(_ type: String, _ payload: String, seq: Int? = nil) -> Strin
     #expect(
         RealtimeCodec.ping(id: frameID, at: at)
             == #"{"id":"\#(frameID)","payload":{},"ts":"2026-12-08T12:00:00Z","type":"ping","v":1}"#)
+    #expect(
+        RealtimeCodec.pinPause(id: frameID, at: at, paused: true)
+            == #"{"id":"\#(frameID)","payload":{"paused":true},"ts":"2026-12-08T12:00:00Z","type":"pin.pause","v":1}"#)
 }

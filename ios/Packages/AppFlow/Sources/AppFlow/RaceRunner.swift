@@ -37,6 +37,11 @@ public final class RaceRunner {
     /// Where the teammates are, while a team race is on screen. Empty for a solo race.
     public var team: TeamDisplay { teamLink?.display ?? TeamDisplay() }
 
+    /// The racer's switch for letting the team see where they are.
+    public func setSharing(_ on: Bool) async {
+        await teamLink?.setSharing(on)
+    }
+
     private var session: RaceSession?
     private var clock: AnchoredClock?
     private var raceID = ""

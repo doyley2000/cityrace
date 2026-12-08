@@ -93,6 +93,7 @@ struct TeamHarness {
     static let samPin = #"{"lat":40.7531,"lng":-73.9817,"accuracy_m":10,"captured_at":"2026-12-08T12:00:00Z"}"#
 
     let server = TeamServer()
+    let choice = MemorySharingChoice()
     let link: TeamLink
 
     init() throws {
@@ -114,7 +115,8 @@ struct TeamHarness {
                 await server.paused(ms)
                 try? await Task.sleep(for: .milliseconds(ms / 1000 + 1))
             },
-            jitterMs: { 0 }
+            jitterMs: { 0 },
+            choice: choice
         )
     }
 
@@ -207,6 +209,63 @@ struct TeamHarness {
     harness.link.onPosition(
         Position(lat: 40.7531, lng: -73.9817, accuracyM: 8, capturedAt: TeamHarness.start.addingTimeInterval(60)))
     try await harness.until("the new position is sent") { server.types.filter { $0 == "pin.update" }.count == 2 }
+    task.cancel()
+    await task.value
+}
+
+@MainActor @Test func theRacerCanStopSharingAndTheChoiceOutlivesAReconnectAndARestart() async throws {
+    let harness = try TeamHarness()
+    let link = harness.link
+    link.onPosition(Position(lat: 40.75272, lng: -73.97722, accuracyM: 8, capturedAt: TeamHarness.start))
+    var task = harness.connect()
+    let first = try await harness.socket(1)
+    first.welcome()
+    try await harness.until("the first pin is sent") { first.types.contains("pin.update") }
+    // On every connection the server is told where the switch stands.
+    #expect(first.sent.contains { $0.contains("pin.pause") && $0.contains(#""payload":{"paused":false}"#) })
+    #expect(link.display.sharing)
+
+    await link.setSharing(false)
+    #expect(!link.display.sharing)
+    #expect(first.sent.contains { $0.contains(#""payload":{"paused":true}"#) })
+    let pinsBefore = first.types.filter { $0 == "pin.update" }.count
+    link.onPosition(
+        Position(lat: 40.7531, lng: -73.9817, accuracyM: 8, capturedAt: TeamHarness.start.addingTimeInterval(60)))
+    var intervals = await harness.server.pauses.filter { $0 == 5_000 }.count
+    try await harness.until("a few intervals have passed") {
+        await harness.server.pauses.filter { $0 == 5_000 }.count >= intervals + 4
+    }
+    #expect(first.types.filter { $0 == "pin.update" }.count == pinsBefore)
+
+    // A new connection is told again, and still shares nothing.
+    first.drop()
+    let second = try await harness.socket(2)
+    second.welcome()
+    try await harness.until("the pause is repeated") {
+        second.sent.contains { $0.contains(#""payload":{"paused":true}"#) }
+    }
+    intervals = await harness.server.pauses.filter { $0 == 5_000 }.count
+    try await harness.until("a few more intervals have passed") {
+        await harness.server.pauses.filter { $0 == 5_000 }.count >= intervals + 4
+    }
+    #expect(!second.types.contains("pin.update"))
+
+    // Switched back on, the position goes out again although the racer has not moved since.
+    await link.setSharing(true)
+    try await harness.until("sharing resumes") { second.types.contains("pin.update") }
+    #expect(second.sent.last { $0.contains("pin.pause") }?.contains(#""paused":false"#) == true)
+    task.cancel()
+    await task.value
+
+    // No race is running: the switch does nothing and nothing is remembered.
+    await link.setSharing(false)
+    #expect(!harness.choice.paused(raceID: "race-1"))
+
+    // The app restarts in the same race: the switch is where the racer left it.
+    harness.choice.set(raceID: "race-1", paused: true)
+    task = harness.connect()
+    try await harness.until("the team is shown") { !link.display.teammates.isEmpty }
+    #expect(!link.display.sharing)
     task.cancel()
     await task.value
 }

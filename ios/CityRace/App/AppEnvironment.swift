@@ -59,7 +59,9 @@ struct AppEnvironment {
                 transport: transport
             ),
             monotonicMs: { Monotonic.ms() },
-            teamLink: TeamLink(client: client, connector: URLSessionRealtimeConnector(), device: { device })
+            teamLink: TeamLink(
+                client: client, connector: URLSessionRealtimeConnector(), device: { device },
+                choice: UserDefaultsSharingChoice())
         )
     }
 

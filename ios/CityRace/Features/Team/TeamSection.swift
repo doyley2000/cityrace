@@ -2,9 +2,12 @@ import AppFlow
 import SwiftUI
 
 /// Where the teammates are, on the race screen of a team race. Pins are shared with teammates only,
-/// and only while the race is on (CLAUDE.md §4).
+/// and only while the race is on (CLAUDE.md §4). The switch is the racer's own: off, the team stops
+/// seeing them.
 struct TeamSection: View {
     let team: TeamDisplay
+    /// The racer flipped their own switch.
+    let onSharing: (Bool) -> Void
 
     var body: some View {
         if !team.teammates.isEmpty || !team.notices.isEmpty {
@@ -23,6 +26,16 @@ struct TeamSection: View {
                     Text("Live positions are not updating right now. The race goes on.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+                Toggle(
+                    "Share my location with my team",
+                    isOn: Binding(get: { team.sharing }, set: { onSharing($0) }))
+                if !team.sharing {
+                    Text(
+                        "Your team cannot see where you are. Your check-ins and your route are still recorded for the race."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 }
                 ForEach(team.notices, id: \.self) { notice in
                     Text(notice)

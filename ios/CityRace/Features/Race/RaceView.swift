@@ -97,7 +97,9 @@ struct RaceView: View {
             Text("Waiting for the next stop to open.")
         }
 
-        TeamSection(team: runner.team)
+        TeamSection(team: runner.team) { on in
+            Task { await runner.setSharing(on) }
+        }
 
         Text("Route")
             .font(.headline)

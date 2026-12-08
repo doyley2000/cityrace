@@ -240,6 +240,15 @@ public enum RealtimeCodec {
         frame("ping", id, at, Empty())
     }
 
+    private struct Pause: Encodable {
+        let paused: Bool
+    }
+
+    /// The racer's privacy switch: `paused` stops their position reaching the team.
+    public static func pinPause(id: String, at: Date, paused: Bool) -> String {
+        frame("pin.pause", id, at, Pause(paused: paused))
+    }
+
     private static func frame(_ type: String, _ id: String, _ at: Date, _ payload: some Encodable) -> String {
         let envelope = Envelope(type: type, id: id, ts: at, payload: payload)
         guard let data = try? CityRaceJSON.encoder().encode(envelope) else { return "" }
