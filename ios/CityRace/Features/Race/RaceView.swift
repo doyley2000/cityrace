@@ -344,7 +344,7 @@ private struct RouteRow: View {
 
     var body: some View {
         HStack {
-            Text(stop.state == .locked ? "Locked stop" : stop.title)
+            Text(stop.hidden ? "Locked stop" : stop.title)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(RaceFormat.status(stop.state, penaltySeconds: stop.penaltySeconds))
                 .font(.footnote)

@@ -24,7 +24,8 @@ public struct RaceDisplay: Sendable, Equatable {
     public var stops: [StopLine]
     /// The stop in play, or nil when there is none (finished, or waiting for the route to open).
     public var current: CurrentStop?
-    /// The stops the map shows: every one that is not locked any more.
+    /// The stops the map shows: every one that is not locked any more, and the locked ones too when
+    /// the route reveals them.
     public var pins: [StopPin] = []
     public var penaltySeconds = 0
     public var bonusSeconds = 0
@@ -59,6 +60,8 @@ public struct StopLine: Sendable, Equatable, Identifiable {
     public let title: String
     public let state: StopState
     public let penaltySeconds: Int
+    /// A locked stop the map keeps secret until the racer gets to it.
+    public let hidden: Bool
 }
 
 public struct CurrentStop: Sendable, Equatable {

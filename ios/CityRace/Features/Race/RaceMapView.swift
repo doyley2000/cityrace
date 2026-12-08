@@ -68,7 +68,8 @@ struct RaceMapView: View {
         switch pin.state {
         case .completed: .green
         case .skipped: .gray
-        case .unlocked, .visible, .locked: pin.current ? .accentColor : .orange
+        case .locked: .gray.opacity(0.6)  // still to come: greyed
+        case .unlocked, .visible: pin.current ? .accentColor : .orange
         }
     }
 }

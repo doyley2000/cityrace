@@ -76,6 +76,8 @@ public struct RaceContent: Sendable, Equatable {
     public let breadcrumbMinDistanceM: Double
     /// `rules.telemetry.record_motion_activity`: whether the map wants to know how the racer moves.
     public let recordMotion: Bool
+    /// A linear route with `reveal: all` (the default): the stops still to come are shown, greyed.
+    public let showsUpcoming: Bool
 
     public struct NotAMapDocument: Error {}
 
@@ -95,6 +97,7 @@ public struct RaceContent: Sendable, Equatable {
         let dwell = int(verification?["dwell_seconds"]) ?? 0
         let lookback = int((verification?["manual_checkin"] as? [String: Any])?["lookback_seconds"]) ?? 120
         let telemetry = rules?["telemetry"] as? [String: Any]
+        let route = root["route"] as? [String: Any]
         var assets: [String: [String: Any]] = [:]
         for asset in objects(root["assets"]) {
             if let id = asset["id"] as? String { assets[id] = asset }
@@ -109,7 +112,8 @@ public struct RaceContent: Sendable, Equatable {
             stops: stops,
             breadcrumbIntervalSeconds: int(telemetry?["breadcrumb_interval_seconds"]) ?? 10,
             breadcrumbMinDistanceM: double(telemetry?["breadcrumb_min_distance_m"]) ?? 15,
-            recordMotion: telemetry?["record_motion_activity"] as? Bool ?? true
+            recordMotion: telemetry?["record_motion_activity"] as? Bool ?? true,
+            showsUpcoming: route?["mode"] as? String != "nonlinear" && (route?["reveal"] as? String ?? "all") == "all"
         )
     }
 
