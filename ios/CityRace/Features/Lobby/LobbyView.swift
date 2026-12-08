@@ -56,6 +56,11 @@ struct LobbyView: View {
                 item: "Join my CityRace team \"\(team.name)\": \(team.inviteURL ?? team.inviteCode)"
             )
         }
+        if let link = team.inviteURL {
+            DisclosureGroup("Show a QR code to scan") {
+                InviteQRCode(link: link)
+            }
+        }
         ForEach(team.members, id: \.userID) { member in
             HStack {
                 Text(member.displayName + (member.role == "captain" ? " (captain)" : ""))
