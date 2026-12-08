@@ -21,6 +21,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 	"github.com/doyley2000/cityrace/backend/internal/races"
+	racesync "github.com/doyley2000/cityrace/backend/internal/sync"
 	"github.com/doyley2000/cityrace/backend/internal/teams"
 )
 
@@ -39,12 +40,17 @@ type Deps struct {
 	Google   auth.IDTokenVerifier // Google Sign-In
 	DevLogin bool                 // POST /v1/auth/dev enabled (local only)
 
-	Maps    *maps.Service    // admin map authoring (B3)
-	Assets  *assets.Service  // admin asset uploads (B3)
-	Bundles *bundles.Service // offline race bundles (B3)
-	Teams   *teams.Service   // team lobbies (B4)
-	Races   *races.Service   // race lifecycle (B4)
+	Maps    *maps.Service     // admin map authoring (B3)
+	Assets  *assets.Service   // admin asset uploads (B3)
+	Bundles *bundles.Service  // offline race bundles (B3)
+	Teams   *teams.Service    // team lobbies (B4)
+	Races   *races.Service    // race lifecycle (B4)
+	Sync    *racesync.Service // offline outbox ingest (B5)
 }
+
+// maxBodyBytes caps a request body after decompression. The largest request is
+// a full sync batch (500 events, 2000 breadcrumbs, 2000 motion segments).
+const maxBodyBytes = 4 << 20
 
 // New returns the root HTTP handler.
 func New(d Deps) (http.Handler, error) {
@@ -68,6 +74,7 @@ func New(d Deps) (http.Handler, error) {
 	r.Use(middleware.RealIP)
 	r.Use(httpx.RequestLogger(d.Log))
 	r.Use(httpx.Recoverer(d.Log))
+	r.Use(httpx.Gunzip(maxBodyBytes))
 	r.Mount("/", api)
 	return r, nil
 }

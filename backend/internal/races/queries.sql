@@ -28,3 +28,6 @@ LIMIT 1;
 SELECT v.status, v.document, v.bundle_sha256, m.archived_at, m.title
 FROM map_versions v JOIN maps m ON m.id = v.map_id
 WHERE v.map_id = $1 AND v.version = $2;
+
+-- name: SetState :exec
+UPDATE races SET state = $2 WHERE id = $1;

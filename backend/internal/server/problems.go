@@ -196,3 +196,23 @@ func abandonRaceProblem(ctx context.Context, err error) (gen.AbandonRaceRes, boo
 	}
 	return nil, false
 }
+
+func syncRaceProblem(ctx context.Context, err error) (gen.SyncRaceRes, bool) {
+	pr := domainProblem(ctx, err)
+	if pr == nil {
+		return nil, false
+	}
+	switch pr.Status {
+	case 401:
+		return (*gen.SyncRaceUnauthorized)(pr), true
+	case 403:
+		return (*gen.SyncRaceForbidden)(pr), true
+	case 404:
+		return (*gen.SyncRaceNotFound)(pr), true
+	case 409:
+		return (*gen.SyncRaceConflict)(pr), true
+	case 413:
+		return (*gen.SyncRaceRequestEntityTooLarge)(pr), true
+	}
+	return nil, false
+}

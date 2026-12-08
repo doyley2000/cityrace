@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/doyley2000/cityrace/backend/internal/engine"
 	"github.com/doyley2000/cityrace/backend/internal/geo"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
@@ -35,6 +36,9 @@ type Race struct {
 	MapTitle     string
 	Participants []uuid.UUID
 	Document     []byte // the pinned version, authoring form (server-side only)
+	// Progress is the engine state: as folded by sync once started, and a
+	// fresh race over the map while still in the lobby.
+	Progress engine.State
 }
 
 type Service struct {
@@ -193,6 +197,16 @@ func load(ctx context.Context, db store.DBTX, r store.Race) (Race, error) {
 			out.Participants = append(out.Participants, m.UserID)
 		}
 	}
+	var eng *engine.Race
+	if r.State != nil {
+		eng, err = engine.Load(v.Document, r.State)
+	} else {
+		eng, err = engine.New(v.Document, nil)
+	}
+	if err != nil {
+		return out, err
+	}
+	out.Progress = eng.State
 	return out, nil
 }
 
@@ -349,6 +363,26 @@ func (s *Service) Start(ctx context.Context, id, user uuid.UUID, fix Fix, key *u
 		if _, err := q.StartRace(ctx, store.StartRaceParams{ID: id, StartedAt: &now, TimeLimitAt: &limit}); err != nil {
 			return err
 		}
+		// The racers are fixed from here on; sync folds their events into this state.
+		racers, err := q.ListParticipants(ctx, id)
+		if err != nil {
+			return err
+		}
+		users := make([]string, len(racers))
+		for i, u := range racers {
+			users[i] = u.String()
+		}
+		eng, err := engine.New(row.Document, users)
+		if err != nil {
+			return err
+		}
+		state, err := json.Marshal(eng.State)
+		if err != nil {
+			return err
+		}
+		if err := q.SetState(ctx, store.SetStateParams{ID: id, State: state}); err != nil {
+			return err
+		}
 		return teams.Remember(ctx, tx, user, key, "startRace", id)
 	})
 	if err != nil {
@@ -381,39 +415,4 @@ func (s *Service) Abandon(ctx context.Context, id, user uuid.UUID) (Race, error)
 		return Race{}, err
 	}
 	return s.Get(ctx, id, user)
-}
-
-// Stop is a stop's starting visibility, before any progress.
-type Stop struct {
-	ID    string
-	State string // locked | visible
-}
-
-// InitialStops lists the stops as a fresh race sees them: linear routes show
-// the first stop only; nonlinear routes show all, except stops behind
-// reveal_after_stop_ids and, with a pinned first stop, everything but it.
-func InitialStops(doc []byte) []Stop {
-	var d struct {
-		Route struct {
-			Mode        string `json:"mode"`
-			FirstStopID string `json:"first_stop_id"`
-		} `json:"route"`
-		Stops []struct {
-			ID          string   `json:"id"`
-			RevealAfter []string `json:"reveal_after_stop_ids"`
-		} `json:"stops"`
-	}
-	_ = json.Unmarshal(doc, &d)
-	out := make([]Stop, len(d.Stops))
-	for i, st := range d.Stops {
-		visible := i == 0
-		if d.Route.Mode == "nonlinear" {
-			visible = len(st.RevealAfter) == 0 && (d.Route.FirstStopID == "" || d.Route.FirstStopID == st.ID)
-		}
-		out[i] = Stop{ID: st.ID, State: "locked"}
-		if visible {
-			out[i].State = "visible"
-		}
-	}
-	return out
 }

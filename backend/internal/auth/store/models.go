@@ -79,9 +79,27 @@ type Race struct {
 	CreatedAt   time.Time
 }
 
+type RaceEvent struct {
+	Seq          int64
+	EventID      uuid.UUID
+	RaceID       uuid.UUID
+	UserID       uuid.UUID
+	DeviceID     uuid.UUID
+	BatchID      uuid.UUID
+	Type         string
+	MonotonicMs  int64
+	Payload      []byte
+	RejectedCode *string
+	ReceivedAt   time.Time
+}
+
 type RaceParticipant struct {
-	RaceID uuid.UUID
-	UserID uuid.UUID
+	RaceID         uuid.UUID
+	UserID         uuid.UUID
+	DeviceID       *uuid.UUID
+	LastSeenAt     *time.Time
+	LastLocation   interface{}
+	LastLocationAt *time.Time
 }
 
 type RefreshToken struct {
