@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -56,6 +57,10 @@ type Deps struct {
 	Realtime    *realtime.Hub        // live pins and team notifications (B8); nil disables
 	PublicURL   string               // base URL clients use, for the realtime ticket URL
 	WebAdmin    fs.FS                // built Web Admin served on every non-API path (B9); nil disables
+	RateLimits  *RateLimits          // limits on sign-in, sync and tickets (CLAUDE.md §9); nil disables
+	// ClientIPHeader is the header the hosting proxy sets to the client address
+	// (Fly-Client-IP); rate limits use it. Empty uses the connection's address.
+	ClientIPHeader string
 }
 
 // maxBodyBytes caps a request body after decompression. The largest request is
@@ -90,6 +95,9 @@ func New(d Deps) (http.Handler, error) {
 	r.Use(middleware.RealIP)
 	r.Use(httpx.RequestLogger(d.Log))
 	r.Use(httpx.Recoverer(d.Log))
+	if d.RateLimits != nil {
+		r.Use(rateLimit(d.RateLimits, signer, d.ClientIPHeader, time.Now))
+	}
 	r.Use(httpx.Gunzip(maxBodyBytes))
 	if d.Realtime != nil {
 		// The WebSocket upgrade needs the raw connection, so it bypasses the generated router.

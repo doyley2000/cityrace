@@ -55,6 +55,11 @@ type authHarness struct {
 }
 
 func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
+	return newHarnessWith(t, devLogin, nil)
+}
+
+// newHarnessWith is newAuthHarness with a last change to the server's Deps.
+func newHarnessWith(t *testing.T, devLogin bool, alter func(*Deps)) *authHarness {
 	pool := dbtest.Pool(t)
 	bucket := s3test.Require(t)
 	as := assets.NewService(pool, bucket)
@@ -66,7 +71,7 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(Deps{
+	deps := Deps{
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: pool, Version: "test",
 		Auth:  auth.NewService(pool, auth.NewSigner(key, "cityrace-test")),
 		Apple: fakeVerifier{auth.ProviderApple}, Google: fakeVerifier{auth.ProviderGoogle},
@@ -82,7 +87,11 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 		Realtime:    hub,
 		Media:       ms,
 		PublicURL:   "https://api.test",
-	})
+	}
+	if alter != nil {
+		alter(&deps)
+	}
+	h, err := New(deps)
 	if err != nil {
 		t.Fatal(err)
 	}
