@@ -16,6 +16,8 @@ serialization = "1.13.0"
 junit = "6.1.3"
 
 compileSdk = "37"
+# Compose 1.13 needs the 37.1 minor SDK release to compile against.
+compileSdkMinor = "1"
 targetSdk = "37"
 minSdk = "26"
 
