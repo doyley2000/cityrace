@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Injected at build time, never committed (CLAUDE.md §9):
+//   ./gradlew assembleRelease -Pcityrace.apiBaseUrl=https://... -Pcityrace.googleServerClientId=...
+val apiBaseUrl = providers.gradleProperty("cityrace.apiBaseUrl").orNull
+
+// The OAuth client id of the backend ("Web application" type), which Google sign-in issues ID tokens for.
+val googleServerClientId = providers.gradleProperty("cityrace.googleServerClientId").orNull
+
 android {
     namespace = "app.cityrace.android"
     compileSdk {
@@ -20,9 +27,16 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "API_BASE_URL", quoted(apiBaseUrl ?: "https://api.cityrace.app"))
+        buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", quoted(googleServerClientId ?: ""))
     }
 
     buildTypes {
+        debug {
+            // The emulator reaches the developer machine's `make backend-run` at 10.0.2.2.
+            buildConfigField("String", "API_BASE_URL", quoted(apiBaseUrl ?: "http://10.0.2.2:8080"))
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -36,8 +50,15 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.all { it.useJUnitPlatform() }
     }
 }
+
+fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 dependencies {
     implementation(project(":core:api"))
@@ -56,4 +77,13 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // Google sign-in through Credential Manager.
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
