@@ -9,7 +9,15 @@ Packages/
   OfflineStore/      SQLite (GRDB): bundle and asset cache, outbox, breadcrumbs, race state, sync
   LocationKit/       CoreLocation and CoreMotion behind protocols (milestone I5)
   CityRaceAPI/       API client and DTOs
+  AppFlow/           what happens between a cold start and a running race, as a tested state machine;
+                     the SwiftUI views in CityRace/ only draw its state
 ```
+
+A debug build talks to `make backend-run` on the same Mac (`http://localhost:8080`) and offers sign-in
+by email, which only development servers accept. Point any build at another server with the launch
+argument `-CityRaceAPIBaseURL https://...`. Sign in with Apple needs the capability on the app id
+(a paid developer team); without one, remove `CityRace/CityRace.entitlements` from the build settings
+locally and use the email sign-in.
 
 Each package builds and tests on its own, without Xcode:
 

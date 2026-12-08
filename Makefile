@@ -60,7 +60,7 @@ web-test: ## Typecheck, lint, unit tests for web-admin
 
 ios-test: ## Swift package tests + simulator build (macOS only)
 	@test -d ios/CityRace.xcodeproj || { echo "ios not scaffolded yet (PR I1)"; exit 0; }
-	for p in RaceEngine OfflineStore LocationKit CityRaceAPI; do swift test --package-path ios/Packages/$$p || exit 1; done
+	for p in RaceEngine OfflineStore LocationKit CityRaceAPI AppFlow; do swift test --package-path ios/Packages/$$p || exit 1; done
 	xcodebuild build -project ios/CityRace.xcodeproj -scheme CityRace -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
 
 android-test: ## Unit tests + lint for Android
