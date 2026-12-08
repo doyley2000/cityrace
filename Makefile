@@ -64,6 +64,6 @@ ios-test: ## Unit tests on iOS simulator (macOS only)
 
 android-test: ## Unit tests + lint for Android
 	@test -f android/settings.gradle.kts || { echo "android not scaffolded yet (PR A1)"; exit 0; }
-	cd android && ./gradlew testDebugUnitTest lintDebug ktlintCheck
+	cd android && ./gradlew ktlintCheck :core:api:test :core:race-engine:test testDebugUnitTest lintDebug
 
 test: contracts backend-test web-test ## Everything runnable on Linux CI
