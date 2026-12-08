@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,11 +41,53 @@ func raceOut(r races.Race) *gen.Race {
 	case "timed_out":
 		out.IneligibleReason = gen.NewOptRaceIneligibleReason(gen.RaceIneligibleReasonTimedOut)
 	}
-	if r.StartedAt != nil && r.FinishedAt != nil {
-		out.RawElapsedSeconds = gen.NewOptInt(int(r.FinishedAt.Sub(*r.StartedAt).Seconds()))
+	p := &r.Progress
+	out.PenaltySeconds, out.BonusSeconds = p.PenaltySeconds(), p.BonusSeconds
+	if r.Status == "finished" && p.Finished() {
+		out.RawElapsedSeconds = gen.NewOptInt(p.RawSeconds())
+		out.AdjustedElapsedSeconds = gen.NewOptInt(p.AdjustedSeconds())
 	}
-	for _, s := range races.InitialStops(r.Document) {
-		out.Stops = append(out.Stops, gen.StopProgress{StopID: gen.Slug(s.ID), State: gen.StopProgressState(s.State)})
+	at := func(ms int64) time.Time {
+		if r.StartedAt == nil {
+			return time.Time{}
+		}
+		return r.StartedAt.Add(time.Duration(ms) * time.Millisecond).UTC()
+	}
+	for _, s := range p.Stops {
+		sp := gen.StopProgress{
+			StopID: gen.Slug(s.StopID), State: gen.StopProgressState(s.State), Attempts: gen.NewOptInt(s.Attempts),
+			HintsUsed: gen.NewOptInt(s.HintsUsed), PenaltySeconds: gen.NewOptInt(s.PenaltySeconds),
+		}
+		if s.UnlockMethod != "" {
+			sp.UnlockMethod = gen.NewOptStopProgressUnlockMethod(gen.StopProgressUnlockMethod(s.UnlockMethod))
+		}
+		if s.UnlockedMs != nil {
+			sp.UnlockedAt = gen.NewOptDateTime(at(*s.UnlockedMs))
+		}
+		if s.CompletedMs != nil {
+			sp.CompletedAt = gen.NewOptDateTime(at(*s.CompletedMs))
+		}
+		for _, u := range s.CheckedIn {
+			if id, err := uuid.Parse(u); err == nil {
+				sp.CheckinSatisfiedUserIds = append(sp.CheckinSatisfiedUserIds, gen.UUID(id))
+			}
+		}
+		out.Stops = append(out.Stops, sp)
+	}
+	for i, pen := range p.Penalties {
+		gp := gen.Penalty{
+			// Stable across reads: derived from the race and the penalty's position.
+			ID:     gen.UUID(uuid.NewSHA1(r.ID, fmt.Appendf(nil, "penalty-%d", i))),
+			Reason: gen.PenaltyReason(pen.Reason), Seconds: pen.Seconds, StopID: gen.NewOptSlug(gen.Slug(pen.StopID)),
+			AppliedAt: at(pen.AtMs),
+		}
+		if id, err := uuid.Parse(pen.User); err == nil {
+			gp.UserID = gen.NewOptUUID(gen.UUID(id))
+		}
+		if id, err := uuid.Parse(pen.SourceEventID); err == nil {
+			gp.SourceEventID = gen.NewOptUUID(gen.UUID(id))
+		}
+		out.Penalties = append(out.Penalties, gp)
 	}
 	return out
 }

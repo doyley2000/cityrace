@@ -22,6 +22,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/platform/s3"
 	"github.com/doyley2000/cityrace/backend/internal/races"
 	"github.com/doyley2000/cityrace/backend/internal/server"
+	racesync "github.com/doyley2000/cityrace/backend/internal/sync"
 	"github.com/doyley2000/cityrace/backend/internal/teams"
 )
 
@@ -81,6 +82,7 @@ func run() error {
 		Bundles:  bundles.NewService(pool, assetSvc.Bucket()),
 		Teams:    teams.NewService(pool),
 		Races:    races.NewService(pool),
+		Sync:     racesync.NewService(pool),
 	})
 	if err != nil {
 		return err

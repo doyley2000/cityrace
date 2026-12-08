@@ -212,6 +212,20 @@ func (q *Queries) OpenSoloRace(ctx context.Context, arg OpenSoloRaceParams) (uui
 	return id, err
 }
 
+const setState = `-- name: SetState :exec
+UPDATE races SET state = $2 WHERE id = $1
+`
+
+type SetStateParams struct {
+	ID    uuid.UUID
+	State []byte
+}
+
+func (q *Queries) SetState(ctx context.Context, arg SetStateParams) error {
+	_, err := q.db.Exec(ctx, setState, arg.ID, arg.State)
+	return err
+}
+
 const startRace = `-- name: StartRace :one
 UPDATE races SET status = 'in_progress', started_at = $2, time_limit_at = $3 WHERE id = $1 RETURNING id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at
 `
