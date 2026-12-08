@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Injected at build time, never committed (CLAUDE.md §9):
+//   ./gradlew assembleRelease -Pcityrace.apiBaseUrl=https://... -Pcityrace.googleServerClientId=...
+val apiBaseUrl = providers.gradleProperty("cityrace.apiBaseUrl").orNull
+
+// The OAuth client id of the backend ("Web application" type), which Google sign-in issues ID tokens for.
+val googleServerClientId = providers.gradleProperty("cityrace.googleServerClientId").orNull
+
 android {
     namespace = "app.cityrace.android"
     compileSdk {
@@ -21,17 +28,14 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // Injected at build time, never committed (CLAUDE.md §9):
-        //   ./gradlew assembleRelease -Pcityrace.apiBaseUrl=https://... -Pcityrace.googleServerClientId=...
-        buildConfigField("String", "API_BASE_URL", quoted(providers.gradleProperty("cityrace.apiBaseUrl").orNull ?: "https://api.cityrace.app"))
-        // The OAuth client id of the backend ("Web application" type), which Google sign-in issues ID tokens for.
-        buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", quoted(providers.gradleProperty("cityrace.googleServerClientId").orNull ?: ""))
+        buildConfigField("String", "API_BASE_URL", quoted(apiBaseUrl ?: "https://api.cityrace.app"))
+        buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", quoted(googleServerClientId ?: ""))
     }
 
     buildTypes {
         debug {
             // The emulator reaches the developer machine's `make backend-run` at 10.0.2.2.
-            buildConfigField("String", "API_BASE_URL", quoted(providers.gradleProperty("cityrace.apiBaseUrl").orNull ?: "http://10.0.2.2:8080"))
+            buildConfigField("String", "API_BASE_URL", quoted(apiBaseUrl ?: "http://10.0.2.2:8080"))
         }
         release {
             isMinifyEnabled = true
