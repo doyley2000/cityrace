@@ -148,10 +148,12 @@ private let captain = FakeServer.Member(id: "user-cap", name: "Cap", role: "capt
     #expect(race < ready)
 
     await harness.app.start(location: harness.here)
-    guard case .racing = harness.app.state.screen else {
+    guard case .racing(let racing) = harness.app.state.screen else {
         Issue.record("expected the race to be running, got \(harness.app.state)")
         return
     }
+    // The teammates' names travel with the race, for the live pins on the race screen.
+    #expect(racing.names == ["user-me": "Me"])
 }
 
 @MainActor @Test func aCaptainCannotStartWhileATeammateIsStillDownloading() async throws {
