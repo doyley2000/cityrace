@@ -50,6 +50,7 @@ public final class RaceRunner {
     private var session: RaceSession?
     private var clock: AnchoredClock?
     private var raceID = ""
+    private var map: (id: String, version: Int)?
 
     public init(
         client: CityRaceClient,
@@ -100,9 +101,11 @@ public final class RaceRunner {
         session = opened
         clock = anchored
         raceID = race.raceID
+        map = (race.mapID, race.mapVersion)
         display = await opened.display
         defer {
             session = nil
+            map = nil
             clock = nil
             display = nil
         }
@@ -140,6 +143,17 @@ public final class RaceRunner {
 
     public func select(_ stopID: String) async {
         await act(thenSync: false) { try await $0.select(stopID) }
+    }
+
+    /// The racer has read what the completed stop gave them.
+    public func dismissReward() async {
+        await act(thenSync: false) { try await $0.dismissReward() }
+    }
+
+    /// The file of a picture or an audio of the map in play, or nil when it is not on this device.
+    public func assetFile(_ assetID: String) async -> URL? {
+        guard let map else { return nil }
+        return (try? await bundles.assetFile(mapID: map.id, version: map.version, assetID: assetID)) ?? nil
     }
 
     public func checkInManually() async {

@@ -20,7 +20,8 @@ argument `-CityRaceAPIBaseURL https://...`. Sign in with Apple needs the capabil
 (a paid developer team); without one, remove `CityRace/CityRace.entitlements` from the build settings
 locally and use the email sign-in.
 
-The race screen shows a map (MapKit) with the stops that are no longer locked, the racer, and the
+At each stop the race screen tells the stop's story (text, pictures and audio from the bundle on
+the phone) before the challenge, and shows its reward card after it. The race screen shows a map (MapKit) with the stops that are no longer locked, the racer, and the
 teammates who share a position. During a race the app follows the racer only while it is on screen. On maps with
 movement rules it also asks Core Motion how the racer moves (walking, running, cycling, driving) and
 sends that with sync; the simulator has no motion data, so those rules stay quiet there. The simulator has no camera, so

@@ -67,6 +67,9 @@ public actor RaceSession {
     private var lastEventMs: Int64 = -1
     private var finishRetries = 0
     private var motion = MotionTracker()
+    // Stops seen completed so far; nil until the first look, so a race picked up again shows no old reward.
+    private var completed: Set<String>?
+    private var reward: Reward?
 
     /// What the screen shows now.
     public private(set) var display: RaceDisplay
@@ -201,6 +204,7 @@ public actor RaceSession {
         if rejection == nil {
             insideSince[stopID] = nil
             selected = stopID
+            reward = nil  // the next stop's story takes the place of the last one's
             message =
                 progress(stopID)?.state == .unlocked
                 ? "You are here. The challenge is open." : "Checked in. Waiting for your team."
@@ -209,6 +213,15 @@ public actor RaceSession {
     }
 
     // MARK: Actions
+
+    /// The racer has read what the completed stop gave them.
+    @discardableResult
+    public func dismissReward() async throws -> RaceDisplay {
+        try await exclusive { session in
+            session.reward = nil
+            return try await session.publish()
+        }
+    }
 
     /// Looks at another open stop (non-linear routes).
     @discardableResult
@@ -502,6 +515,16 @@ public actor RaceSession {
         next.message = message
         next.elapsedMs = state.finishedMs ?? now
         next.recordsMotion = content.recordMotion
+        let done = state.stops.filter { $0.state == .completed }.map(\.stopID)
+        // The newest completion with something to read replaces what was showing.
+        if let before = completed,
+            let id = done.last(where: { !before.contains($0) && !(content.stop($0)?.completion.isEmpty ?? true) }),
+            let words = content.stop(id)
+        {
+            reward = Reward(stopID: id, title: words.title, cards: words.completion)
+        }
+        completed = Set(done)
+        next.reward = reward
         display = next
         return next
     }
@@ -555,7 +578,7 @@ public actor RaceSession {
                     penaltySeconds: hint.penaltySeconds ?? rules.scoring.hintPenaltySeconds ?? Self.defaultHint,
                     available: hint.appliesTo == "navigation" || unlocked)
             },
-            completion: words?.completion ?? []
+            arrival: unlocked ? words?.arrival ?? [] : []
         )
     }
 

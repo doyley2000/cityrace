@@ -43,6 +43,15 @@ public struct RaceDisplay: Sendable, Equatable {
     public var elapsedMs: Int64 = 0
     /// The map wants to know how the racer moves (walking, running, cycling, driving).
     public var recordsMotion = false
+    /// What the stop just completed gives the racer to read, until they put it away.
+    public var reward: Reward?
+}
+
+/// The completion cards of a stop the racer has just completed.
+public struct Reward: Sendable, Equatable {
+    public let stopID: String
+    public let title: String
+    public let cards: [StoryCard]
 }
 
 public struct StopLine: Sendable, Equatable, Identifiable {
@@ -67,8 +76,8 @@ public struct CurrentStop: Sendable, Equatable {
     public let manualCheckinPenaltySeconds: Int?
     public let challenge: ChallengeDisplay?
     public let hints: [HintDisplay]
-    /// What the racer reads after completing it.
-    public let completion: [String]
+    /// The stop's story, shown once the racer is there.
+    public let arrival: [StoryCard]
 }
 
 public struct ChallengeDisplay: Sendable, Equatable {
