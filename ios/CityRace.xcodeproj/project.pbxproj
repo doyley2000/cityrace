@@ -11,6 +11,7 @@
 		C17A00000000000000000021 /* OfflineStore in Frameworks */ = {isa = PBXBuildFile; productRef = C17A00000000000000000031 /* OfflineStore */; };
 		C17A00000000000000000022 /* LocationKit in Frameworks */ = {isa = PBXBuildFile; productRef = C17A00000000000000000032 /* LocationKit */; };
 		C17A00000000000000000023 /* CityRaceAPI in Frameworks */ = {isa = PBXBuildFile; productRef = C17A00000000000000000033 /* CityRaceAPI */; };
+		C17A00000000000000000024 /* AppFlow in Frameworks */ = {isa = PBXBuildFile; productRef = C17A00000000000000000034 /* AppFlow */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +35,7 @@
 				C17A00000000000000000021 /* OfflineStore in Frameworks */,
 				C17A00000000000000000022 /* LocationKit in Frameworks */,
 				C17A00000000000000000023 /* CityRaceAPI in Frameworks */,
+				C17A00000000000000000024 /* AppFlow in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -80,6 +82,7 @@
 				C17A00000000000000000031 /* OfflineStore */,
 				C17A00000000000000000032 /* LocationKit */,
 				C17A00000000000000000033 /* CityRaceAPI */,
+				C17A00000000000000000034 /* AppFlow */,
 			);
 			productName = CityRace;
 			productReference = C17A00000000000000000001 /* CityRace.app */;
@@ -114,6 +117,7 @@
 				C17A00000000000000000041 /* XCLocalSwiftPackageReference "Packages/OfflineStore" */,
 				C17A00000000000000000042 /* XCLocalSwiftPackageReference "Packages/LocationKit" */,
 				C17A00000000000000000043 /* XCLocalSwiftPackageReference "Packages/CityRaceAPI" */,
+				C17A00000000000000000044 /* XCLocalSwiftPackageReference "Packages/AppFlow" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C17A00000000000000000005 /* Products */;
@@ -199,11 +203,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CityRace/CityRace.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = CityRace;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CityRace uses your location to start a race at its start area and to check in at each stop.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -224,11 +230,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CityRace/CityRace.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = CityRace;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CityRace uses your location to start a race at its start area and to check in at each stop.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -284,6 +292,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/CityRaceAPI;
 		};
+		C17A00000000000000000044 /* XCLocalSwiftPackageReference "Packages/AppFlow" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AppFlow;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -302,6 +314,10 @@
 		C17A00000000000000000033 /* CityRaceAPI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CityRaceAPI;
+		};
+		C17A00000000000000000034 /* AppFlow */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AppFlow;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
