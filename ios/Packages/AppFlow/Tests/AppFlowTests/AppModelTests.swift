@@ -359,3 +359,101 @@ private let captain = FakeServer.Member(id: "user-cap", name: "Cap", role: "capt
     #expect(await harness.server.log.contains("POST /v1/races/race-1/abandon"))
     #expect(harness.active.load() == nil)
 }
+
+@MainActor @Test func theResultOpensOnceTheServerHasTheFinish() async throws {
+    let harness = try await Harness.racing()
+    await harness.app.showResult()
+    guard case .racing = harness.app.state.screen else {
+        Issue.record("expected the race to stay, got \(harness.app.state)")
+        return
+    }
+    #expect(harness.app.state.error == "The server has not confirmed your finish yet. Try again in a moment.")
+
+    await harness.server.set { $0.raceStatus = "finished" }
+    await harness.app.showResult()
+    guard case .results(let results) = harness.app.state.screen else {
+        Issue.record("expected the result, got \(harness.app.state)")
+        return
+    }
+    #expect(results.result.rank == 2)
+    #expect(results.result.splits.first?.elapsedSeconds == 100)
+    #expect(harness.app.state.error == nil)
+    // The race stays remembered until the racer leaves the result, so a killed app comes back to it.
+    #expect(harness.active.load() != nil)
+
+    await harness.app.closeRace()
+    #expect(try harness.map.mapID == "midtown")
+    #expect(harness.active.load() == nil)
+}
+
+@MainActor @Test func theLeaderboardOpensFromAResultInTheDivisionItWasRacedIn() async throws {
+    let harness = try await Harness.racing()
+    await harness.server.set {
+        $0.raceStatus = "finished"
+        $0.division = "team"
+    }
+    await harness.app.showResult()
+    let results = harness.app.state.screen
+
+    await harness.app.openLeaderboard()
+    guard case .leaderboard(let board) = harness.app.state.screen else {
+        Issue.record("expected the leaderboard, got \(harness.app.state)")
+        return
+    }
+    #expect(board.division == "team")
+    #expect(board.period == "all_time")
+    #expect(board.page?.entries.map(\.name) == ["Fastest"])
+    #expect(
+        await harness.server.queries.last == ["version": "3", "division": "team", "period": "all_time", "limit": "50"])
+
+    await harness.app.showLeaderboard(period: "week")
+    guard case .leaderboard(let week) = harness.app.state.screen else {
+        Issue.record("expected the leaderboard, got \(harness.app.state)")
+        return
+    }
+    #expect(week.page?.period == "week")
+    #expect(await harness.server.queries.last?["division"] == "team")
+
+    harness.app.closeLeaderboard()
+    #expect(harness.app.state.screen == results)
+}
+
+@MainActor @Test func theLeaderboardOpensFromAMapSaysWhenItCannotLoadAndGoesBack() async throws {
+    let harness = try await Harness.signedIn()
+    let map = try harness.map
+    harness.app.openMap(map)
+    await harness.server.set { $0.offline = true }
+    await harness.app.openLeaderboard()
+    guard case .leaderboard(let empty) = harness.app.state.screen else {
+        Issue.record("expected the leaderboard, got \(harness.app.state)")
+        return
+    }
+    #expect(empty.division == "solo")
+    #expect(empty.page == nil)
+    #expect(harness.app.state.error == "No connection. Check your signal and try again.")
+
+    await harness.server.set { $0.offline = false }
+    await harness.app.showLeaderboard(division: "team")
+    guard case .leaderboard(let teams) = harness.app.state.screen else {
+        Issue.record("expected the leaderboard, got \(harness.app.state)")
+        return
+    }
+    #expect(teams.page?.division == "team")
+    #expect(harness.app.state.error == nil)
+
+    harness.app.closeLeaderboard()
+    #expect(harness.app.state.screen == .mapDetail(map))
+}
+
+@Test func resultTextReadsTheWayTheScreensShowIt() {
+    #expect(ResultText.clock(3725) == "1:02:05")
+    #expect(ResultText.clock(-4) == "0:00:00")
+    #expect(ResultText.split(elapsedSeconds: 760, splitSeconds: 250) == "0:12:40 (+0:04:10)")
+    #expect(ResultText.split(elapsedSeconds: 760, splitSeconds: nil) == "0:12:40")
+    #expect(ResultText.headline(rank: 3, eligible: true) == "Finished, rank 3")
+    #expect(ResultText.headline(rank: nil, eligible: true) == "Finished")
+    #expect(ResultText.headline(rank: nil, eligible: false) == "Finished, not ranked")
+    #expect(ResultText.detail(memberCount: 4, penaltySeconds: 90) == "4 racers, +90 s penalties")
+    #expect(ResultText.detail(memberCount: 1, penaltySeconds: 90) == "+90 s penalties")
+    #expect(ResultText.detail(memberCount: nil, penaltySeconds: 0) == nil)
+}

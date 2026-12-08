@@ -113,6 +113,10 @@ struct MapDetailView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .disabled(teamName.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Leaderboard") {
+                    Task { await model.openLeaderboard() }
+                }
+                .padding(.top, 8)
             }
             .padding(24)
             .disabled(model.state.busy)

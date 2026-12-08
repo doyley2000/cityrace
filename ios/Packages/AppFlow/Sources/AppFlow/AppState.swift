@@ -27,6 +27,9 @@ public enum Screen: Sendable, Equatable {
     case lobby(Lobby)
     /// The clock is running: the race screen plays it with a `RaceRunner`.
     case racing(Racing)
+    /// After the finish: what the server made of the race.
+    case results(Results)
+    case leaderboard(Board)
 }
 
 /// Waiting to start: alone (`team` is nil) or with a team. Every racer downloads the bundle first;
@@ -101,6 +104,55 @@ public struct Racing: Sendable, Equatable, Codable {
         self.startedAt = startedAt
         self.users = users
     }
+}
+
+/// What the server made of a finished race. `stopTitles` names the stops of the splits.
+public struct Results: Sendable, Equatable {
+    public var race: Racing
+    public var result: RaceResult
+    public var stopTitles: [String: String]
+
+    public init(race: Racing, result: RaceResult, stopTitles: [String: String] = [:]) {
+        self.race = race
+        self.result = result
+        self.stopTitles = stopTitles
+    }
+}
+
+/// The fastest races of one map version. `division` is `solo` or `team`, `period` is `all_time`,
+/// `month`, `week` or `day`; `page` is nil until it has loaded. Back returns to `origin`.
+public struct Board: Sendable, Equatable {
+    public var mapID: String
+    public var mapTitle: String
+    public var version: Int
+    public var division = "solo"
+    public var period = "all_time"
+    public var page: Leaderboard?
+    public var origin: BoardOrigin
+
+    public init(
+        mapID: String,
+        mapTitle: String,
+        version: Int,
+        division: String = "solo",
+        period: String = "all_time",
+        page: Leaderboard? = nil,
+        origin: BoardOrigin
+    ) {
+        self.mapID = mapID
+        self.mapTitle = mapTitle
+        self.version = version
+        self.division = division
+        self.period = period
+        self.page = page
+        self.origin = origin
+    }
+}
+
+/// Where a leaderboard was opened from.
+public enum BoardOrigin: Sendable, Equatable {
+    case map(MapCard)
+    case result(Results)
 }
 
 /// Remembers the race in play, so a cold start goes straight back to it without the network.
