@@ -90,7 +90,14 @@ fun CatalogueScreen(
 
 /** One race: what it is, and the two ways into it. */
 @Composable
-fun MapDetailScreen(state: AppState, map: MapCard, onBack: () -> Unit, onSolo: () -> Unit, onCreateTeam: (String) -> Unit) {
+fun MapDetailScreen(
+    state: AppState,
+    map: MapCard,
+    onBack: () -> Unit,
+    onSolo: () -> Unit,
+    onCreateTeam: (String) -> Unit,
+    onLeaderboard: () -> Unit
+) {
     var teamName by rememberSaveable { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Text("Back to races") }
@@ -118,6 +125,7 @@ fun MapDetailScreen(state: AppState, map: MapCard, onBack: () -> Unit, onSolo: (
         }, modifier = Modifier.fillMaxWidth()) {
             Text("Start a team")
         }
+        TextButton(enabled = !state.busy, onClick = onLeaderboard) { Text("Leaderboard") }
     }
 }
 
