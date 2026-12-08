@@ -17,6 +17,8 @@ import app.cityrace.android.AppViewModel
 import app.cityrace.android.feature.auth.SignInScreen
 import app.cityrace.android.feature.catalogue.CatalogueScreen
 import app.cityrace.android.feature.catalogue.MapDetailScreen
+import app.cityrace.android.feature.leaderboard.LeaderboardScreen
+import app.cityrace.android.feature.leaderboard.ResultsScreen
 import app.cityrace.android.feature.lobby.LobbyScreen
 import app.cityrace.android.feature.race.RaceScreen
 import app.cityrace.android.flow.AppState
@@ -52,7 +54,8 @@ fun AppScreen(state: AppState, race: RaceView?, actions: AppViewModel) {
                         screen.map,
                         onBack = actions::backToCatalogue,
                         onSolo = actions::startSolo,
-                        onCreateTeam = actions::createTeam
+                        onCreateTeam = actions::createTeam,
+                        onLeaderboard = actions::openLeaderboard
                     )
                 }
                 is Screen.Lobby -> {
@@ -74,6 +77,14 @@ fun AppScreen(state: AppState, race: RaceView?, actions: AppViewModel) {
                     } else {
                         RaceScreen(state, screen, race, actions)
                     }
+                }
+                is Screen.Results -> {
+                    BackHandler(onBack = actions::closeRace)
+                    ResultsScreen(state, screen, onLeaderboard = actions::openLeaderboard, onDone = actions::closeRace)
+                }
+                is Screen.Leaderboard -> {
+                    BackHandler(onBack = actions::closeLeaderboard)
+                    LeaderboardScreen(state, screen, onShow = actions::showLeaderboard, onBack = actions::closeLeaderboard)
                 }
             }
         }

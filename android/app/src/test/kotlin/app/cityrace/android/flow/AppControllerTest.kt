@@ -317,4 +317,68 @@ class AppControllerTest {
         assertTrue("POST /v1/races/race-1/abandon" in server.log)
         assertEquals(null, active.load())
     }
+
+    @Test
+    fun `the result opens once the server has the finish`() = runBlocking {
+        val app = racing()
+        app.showResult()
+        assertTrue(app.state.value.screen is Screen.Racing)
+        assertEquals("The server has not confirmed your finish yet. Try again in a moment.", app.state.value.error)
+
+        server.race = server.race!!.copy(status = "finished", adjustedElapsedSeconds = 795)
+        app.showResult()
+        val results = app.state.value.screen as Screen.Results
+        assertEquals(2, results.result.rank)
+        assertEquals(795, results.result.race.adjustedElapsedSeconds)
+        assertNull(app.state.value.error)
+        // The race stays remembered until the racer leaves the result, so a killed app comes back to it.
+        assertNotNull(active.load())
+
+        app.closeRace()
+        assertTrue(app.state.value.screen is Screen.Catalogue)
+        assertNull(active.load())
+    }
+
+    @Test
+    fun `the leaderboard opens from a result in the division it was raced in`() = runBlocking {
+        val app = racing()
+        server.race = server.race!!.copy(status = "finished")
+        server.division = "team"
+        app.showResult()
+        val results = app.state.value.screen
+
+        app.openLeaderboard()
+        val board = app.state.value.screen as Screen.Leaderboard
+        assertEquals("team", board.division)
+        assertEquals("all_time", board.period)
+        assertEquals("Fastest", board.board?.entries?.single()?.name)
+        assertEquals(mapOf("version" to "3", "division" to "team", "period" to "all_time", "limit" to "50"), server.queries.last())
+
+        app.showLeaderboard(period = "week")
+        assertEquals("week", (app.state.value.screen as Screen.Leaderboard).board?.period)
+        assertEquals("team", server.queries.last()["division"])
+
+        app.closeLeaderboard()
+        assertEquals(results, app.state.value.screen)
+    }
+
+    @Test
+    fun `the leaderboard opens from a map, says when it cannot load, and goes back`() = runBlocking {
+        val app = signedIn()
+        app.openMap(server.map)
+        server.offline = true
+        app.openLeaderboard()
+        val empty = app.state.value.screen as Screen.Leaderboard
+        assertEquals("solo", empty.division)
+        assertNull(empty.board)
+        assertEquals("No connection. Check your signal and try again.", app.state.value.error)
+
+        server.offline = false
+        app.showLeaderboard(division = "team")
+        assertEquals("team", (app.state.value.screen as Screen.Leaderboard).board?.division)
+        assertNull(app.state.value.error)
+
+        app.closeLeaderboard()
+        assertEquals(Screen.MapDetail(server.map), app.state.value.screen)
+    }
 }

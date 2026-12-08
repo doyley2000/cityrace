@@ -6,10 +6,14 @@ import app.cityrace.api.HttpRequest
 import app.cityrace.api.HttpResponse
 import app.cityrace.api.HttpTransport
 import app.cityrace.api.LatLng
+import app.cityrace.api.Leaderboard
+import app.cityrace.api.LeaderboardEntry
 import app.cityrace.api.MapCard
 import app.cityrace.api.MapPage
 import app.cityrace.api.Problem
 import app.cityrace.api.Race
+import app.cityrace.api.RaceResult
+import app.cityrace.api.Split
 import app.cityrace.api.StopProgress
 import app.cityrace.api.Team
 import app.cityrace.api.TeamMember
@@ -48,6 +52,12 @@ class FakeServer : HttpTransport {
     var team: Team? = null
     var race: Race? = null
     val log = mutableListOf<String>()
+
+    /** The query of every leaderboard request, in order. */
+    val queries = mutableListOf<Map<String, String>>()
+
+    /** The division the result of the race is in. */
+    var division = "solo"
 
     /** Set to make every request fail the way a tunnel does. */
     var offline = false
@@ -170,6 +180,29 @@ class FakeServer : HttpTransport {
                     json(race!!.copy(status = "in_progress", startedAt = T0.plusSeconds(60)).also { race = it })
                 }
             key == "POST /v1/races/race-1/abandon" -> json(race!!.copy(status = "abandoned").also { race = it })
+            key == "GET /v1/races/race-1/result" ->
+                if (race?.status == "finished") {
+                    json(RaceResult(race!!, rank = 2, division = division, splits = listOf(Split("stop-1", 100, 100))))
+                } else {
+                    problem(409, "race_not_finished", "the race has not finished yet")
+                }
+            key == "GET /v1/maps/${map.mapId}/leaderboard" -> {
+                val query = request.url.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
+                    it.substringBefore('=') to it.substringAfter('=')
+                }
+                queries += query
+                val row = LeaderboardEntry(1, "race-9", "Fastest", adjustedElapsedSeconds = 900, finishedAt = T0)
+                json(
+                    Leaderboard(
+                        mapId = map.mapId,
+                        version = query.getValue("version").toInt(),
+                        division = query.getValue("division"),
+                        period = query.getValue("period"),
+                        totalEntries = 1,
+                        entries = listOf(row)
+                    )
+                )
+            }
             else -> problem(404, "not_found", "no such route in the fake: $key")
         }
     }

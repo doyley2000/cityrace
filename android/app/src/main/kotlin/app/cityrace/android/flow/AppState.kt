@@ -1,6 +1,8 @@
 package app.cityrace.android.flow
 
+import app.cityrace.api.Leaderboard as LeaderboardPage
 import app.cityrace.api.MapCard
+import app.cityrace.api.RaceResult
 import app.cityrace.api.Team
 import app.cityrace.api.User
 import java.time.Instant
@@ -53,6 +55,23 @@ sealed interface Screen {
         val mapTitle: String,
         val startedAt: Instant?,
         val users: List<String> = emptyList()
+    ) : Screen
+
+    /** After the finish: what the server made of [race]. [stopTitles] names the stops of the splits. */
+    data class Results(val race: Racing, val result: RaceResult, val stopTitles: Map<String, String> = emptyMap()) : Screen
+
+    /**
+     * The fastest races of one map version. [division] is `solo` or `team`, [period] is `all_time`,
+     * `month`, `week` or `day`; [board] is null until it has loaded. Back returns to [from].
+     */
+    data class Leaderboard(
+        val mapId: String,
+        val mapTitle: String,
+        val version: Int,
+        val division: String = "solo",
+        val period: String = "all_time",
+        val board: LeaderboardPage? = null,
+        val from: Screen = Catalogue()
     ) : Screen
 }
 

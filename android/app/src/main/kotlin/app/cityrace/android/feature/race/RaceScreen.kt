@@ -77,7 +77,7 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
         val finish = race.finish
         val current = race.current
         when {
-            finish != null -> FinishCard(finish, onDone = actions::closeRace)
+            finish != null -> FinishCard(finish, busy = state.busy, onResult = actions::showResult, onDone = actions::closeRace)
             race.closed -> Ended("This race has been ended.", onDone = actions::closeRace)
             current != null -> StopCard(current, race, actions, onSkip = { confirm = CONFIRM_SKIP })
             race.timeLimitSeconds > 0 && elapsedMs / 1000 >= race.timeLimitSeconds -> Ended("Time is up.", onDone = actions::closeRace)
@@ -215,7 +215,7 @@ private fun Challenge(challenge: ChallengeView, stopId: String, actions: AppView
 }
 
 @Composable
-private fun FinishCard(finish: Finish, onDone: () -> Unit) {
+private fun FinishCard(finish: Finish, busy: Boolean, onResult: () -> Unit, onDone: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = "Finished!", style = MaterialTheme.typography.headlineMedium)
@@ -224,7 +224,8 @@ private fun FinishCard(finish: Finish, onDone: () -> Unit) {
             if (finish.penaltySeconds > 0) Text(text = "Penalties: +${finish.penaltySeconds} s", style = MaterialTheme.typography.bodyLarge)
             if (finish.bonusSeconds > 0) Text(text = "Bonus: -${finish.bonusSeconds} s", style = MaterialTheme.typography.bodyLarge)
             Text(text = "The server confirms the final time when everything has been sent.", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            Button(enabled = !busy, onClick = onResult, modifier = Modifier.fillMaxWidth()) { Text("See the result") }
+            TextButton(onClick = onDone) { Text("Back to the races") }
         }
     }
 }

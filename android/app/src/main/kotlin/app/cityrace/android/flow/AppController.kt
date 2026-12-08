@@ -1,5 +1,6 @@
 package app.cityrace.android.flow
 
+import app.cityrace.android.race.RaceContent
 import app.cityrace.api.ApiException
 import app.cityrace.api.CityRaceApi
 import app.cityrace.api.DeviceInfo
@@ -216,9 +217,77 @@ class AppController(
         mutable.update { it.copy(screen = racing) }
     }
 
+    // --- After the race ------------------------------------------------------------------------
+
+    /**
+     * Shows what the server made of the finished race: rank, times and splits. The server only has a
+     * result once the finish has reached it, so until then the race screen stays and keeps sending.
+     */
+    suspend fun showResult() = attempt {
+        val racing = state.value.screen as? Screen.Racing ?: return@attempt
+        val result =
+            try {
+                api.result(racing.raceId)
+            } catch (e: ApiException) {
+                if (e.problem.code != "race_not_finished") throw e
+                mutable.update { it.copy(error = "The server has not confirmed your finish yet. Try again in a moment.") }
+                return@attempt
+            }
+        mutable.update { it.copy(screen = Screen.Results(racing, result, stopTitles(racing))) }
+    }
+
+    private suspend fun stopTitles(race: Screen.Racing): Map<String, String> {
+        val document = bundles.document(race.mapId, race.mapVersion) ?: return emptyMap()
+        return try {
+            RaceContent.parse(document).stops.associate { it.id to it.title }
+        } catch (_: RuntimeException) {
+            emptyMap()
+        }
+    }
+
+    /** Opens the leaderboard of the map on screen: from its detail page, or from a result (in the division it was raced in). */
+    suspend fun openLeaderboard() {
+        val board =
+            when (val from = state.value.screen) {
+                is Screen.MapDetail -> Screen.Leaderboard(from.map.mapId, from.map.title, from.map.version, from = from)
+                is Screen.Results -> Screen.Leaderboard(
+                    mapId = from.race.mapId,
+                    mapTitle = from.race.mapTitle,
+                    version = from.race.mapVersion,
+                    division = from.result.division ?: "solo",
+                    from = from
+                )
+                else -> return
+            }
+        mutable.update { it.copy(screen = board, error = null) }
+        loadLeaderboard()
+    }
+
+    /** Switches the leaderboard on screen to another [division] or [period] and loads it. */
+    suspend fun showLeaderboard(division: String? = null, period: String? = null) {
+        val board = state.value.screen as? Screen.Leaderboard ?: return
+        mutable.update {
+            it.copy(screen = board.copy(division = division ?: board.division, period = period ?: board.period, board = null))
+        }
+        loadLeaderboard()
+    }
+
+    private suspend fun loadLeaderboard() = attempt {
+        val wanted = state.value.screen as? Screen.Leaderboard ?: return@attempt
+        val page = api.leaderboard(wanted.mapId, wanted.version, wanted.division, wanted.period, limit = LEADERBOARD_ROWS)
+        // The racer may have switched division or period while this one was loading.
+        mutable.update { if (it.screen == wanted) it.copy(screen = wanted.copy(board = page)) else it }
+    }
+
+    /** Back from the leaderboard to where it was opened from. */
+    fun closeLeaderboard() {
+        val board = state.value.screen as? Screen.Leaderboard ?: return
+        mutable.update { it.copy(screen = board.from, error = null) }
+    }
+
     /** The race is over (finished, timed out or closed by the server): back to the catalogue. */
     suspend fun closeRace() {
-        if (state.value.screen !is Screen.Racing) return
+        if (state.value.screen !is Screen.Racing && state.value.screen !is Screen.Results) return
         activeRace.save(null)
         mutable.update { it.copy(screen = Screen.Catalogue(), error = null) }
         loadCatalogue()
@@ -275,5 +344,9 @@ class AppController(
         } finally {
             if (!quiet) mutable.update { it.copy(busy = false) }
         }
+    }
+
+    private companion object {
+        const val LEADERBOARD_ROWS = 50
     }
 }

@@ -99,6 +99,14 @@ class AppViewModel @Inject constructor(
 
     fun abandonRace() = act { controller.abandonRace() }
 
+    fun showResult() = act { controller.showResult() }
+
+    fun openLeaderboard() = act { controller.openLeaderboard() }
+
+    fun showLeaderboard(division: String?, period: String?) = act { controller.showLeaderboard(division, period) }
+
+    fun closeLeaderboard() = controller.closeLeaderboard()
+
     private fun launchRace(action: suspend () -> Unit) {
         viewModelScope.launch { action() }
     }
