@@ -1,0 +1,55 @@
+name: ios
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "contracts/**"
+      - "docs/seed-maps/**"
+      - ".github/workflows/ios.yml"
+  push:
+    branches: [master, main]
+    paths:
+      - "ios/**"
+      - "contracts/**"
+      - "docs/seed-maps/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The packages are plain Swift, so they are formatted and tested on Linux with a pinned
+  # toolchain: quick, and the same image anyone can run locally (see ios/README.md).
+  packages:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Format
+        run: swift format lint --strict --recursive --configuration ios/.swift-format ios
+      - name: Test
+        run: |
+          for p in RaceEngine OfflineStore LocationKit CityRaceAPI; do
+            swift test --package-path "ios/Packages/$p"
+          done
+
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: Package tests
+        run: |
+          for p in RaceEngine OfflineStore LocationKit CityRaceAPI; do
+            swift test --package-path "ios/Packages/$p"
+          done
+      - name: Build the app for the simulator
+        run: |
+          xcodebuild build -project ios/CityRace.xcodeproj -scheme CityRace \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO

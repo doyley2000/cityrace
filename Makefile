@@ -58,9 +58,10 @@ web-test: ## Typecheck, lint, unit tests for web-admin
 	@test -f web-admin/package.json || { echo "web-admin not scaffolded yet (PR W1)"; exit 0; }
 	cd web-admin && npm ci && npm run typecheck && npm run lint && npm test -- --run
 
-ios-test: ## Unit tests on iOS simulator (macOS only)
+ios-test: ## Swift package tests + simulator build (macOS only)
 	@test -d ios/CityRace.xcodeproj || { echo "ios not scaffolded yet (PR I1)"; exit 0; }
-	xcodebuild test -project ios/CityRace.xcodeproj -scheme CityRace -destination 'platform=iOS Simulator,name=iPhone 16' -quiet
+	for p in RaceEngine OfflineStore LocationKit CityRaceAPI; do swift test --package-path ios/Packages/$$p || exit 1; done
+	xcodebuild build -project ios/CityRace.xcodeproj -scheme CityRace -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
 
 android-test: ## Unit tests + lint for Android
 	@test -f android/settings.gradle.kts || { echo "android not scaffolded yet (PR A1)"; exit 0; }
