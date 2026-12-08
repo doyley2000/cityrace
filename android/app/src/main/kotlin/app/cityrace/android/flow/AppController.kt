@@ -212,7 +212,8 @@ class AppController(
         val lobby = state.value.screen as? Screen.Lobby ?: return
         if (race.status != "in_progress") return
         val users = race.participantUserIds.ifEmpty { listOfNotNull(state.value.user?.id) }
-        val racing = Screen.Racing(race.id, race.mapId, race.mapVersion, race.mapTitle ?: lobby.mapTitle, race.startedAt, users)
+        val names = lobby.team?.members.orEmpty().associate { it.userId to it.displayName }
+        val racing = Screen.Racing(race.id, race.mapId, race.mapVersion, race.mapTitle ?: lobby.mapTitle, race.startedAt, users, names)
         activeRace.save(racing)
         mutable.update { it.copy(screen = racing) }
     }

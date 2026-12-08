@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /** The race in play, in the app's private preferences, so a restart goes straight back into it. */
 class PrefsActiveRaceStore(context: Context) : ActiveRaceStore {
@@ -31,7 +33,8 @@ class PrefsActiveRaceStore(context: Context) : ActiveRaceStore {
                 mapVersion = saved.getValue("map_version").jsonPrimitive.int,
                 mapTitle = saved.getValue("map_title").jsonPrimitive.content,
                 startedAt = (saved["started_at"] as? JsonPrimitive)?.content?.let(Instant::parse),
-                users = saved.getValue("users").jsonArray.map { it.jsonPrimitive.content }
+                users = saved.getValue("users").jsonArray.map { it.jsonPrimitive.content },
+                names = (saved["names"] as? JsonObject).orEmpty().mapValues { it.value.jsonPrimitive.content }
             )
         } catch (_: SerializationException) {
             null
@@ -54,6 +57,7 @@ class PrefsActiveRaceStore(context: Context) : ActiveRaceStore {
                         put("map_title", race.mapTitle)
                         race.startedAt?.let { put("started_at", it.toString()) }
                         putJsonArray("users") { race.users.forEach { add(JsonPrimitive(it)) } }
+                        putJsonObject("names") { race.names.forEach { (id, name) -> put(id, name) } }
                     }
                 editor.putString(KEY, json.toString())
             }
