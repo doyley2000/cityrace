@@ -35,7 +35,7 @@ validate-contracts: ## Validate JSON Schemas, seed maps, realtime examples and n
 	python3 scripts/validate_contracts.py
 
 # ---------------------------------------------------------------- components (filled in by Phase 1 PRs)
-.PHONY: backend-test backend-lint backend-run seed codegen dev-keys web-dev web-test ios-test android-test test
+.PHONY: backend-test backend-lint backend-run seed codegen dev-keys web-dev web-test web-e2e ios-test android-test test
 backend-test: ## go vet + go test incl. Postgres integration tests (needs `make up` and .env)
 	cd backend && go vet ./... && go test -race -count=1 -p 1 ./...
 
@@ -61,6 +61,9 @@ web-dev: ## Web admin on :5173 (proxies the API on :8080)
 web-test: ## Typecheck, lint, unit tests for web-admin
 	@test -f web-admin/package.json || { echo "web-admin not scaffolded yet (PR W1)"; exit 0; }
 	cd web-admin && npm ci && npm run typecheck && npm run lint && npm test -- --run
+
+web-e2e: ## Web admin authoring test in a browser (E2E_API=real uses the API on :8080)
+	cd web-admin && npm ci && npx playwright install chromium && npm run e2e
 
 ios-test: ## Unit tests on iOS simulator (macOS only)
 	@test -d ios/CityRace.xcodeproj || { echo "ios not scaffolded yet (PR I1)"; exit 0; }

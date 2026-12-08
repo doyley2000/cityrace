@@ -1,5 +1,4 @@
-/// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 // The API runs on :8080 (`make backend-run`). Proxying keeps the browser on one
@@ -18,5 +17,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    // e2e/ holds the Playwright test (`npm run e2e`), not unit tests.
+    exclude: [...configDefaults.exclude, 'e2e/**'],
   },
 })
