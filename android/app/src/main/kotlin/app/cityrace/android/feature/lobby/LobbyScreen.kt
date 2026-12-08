@@ -19,6 +19,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +75,11 @@ fun LobbyScreen(
                         context.startActivity(Intent.createChooser(send, "Invite teammates"))
                     }
                 ) { Text("Share") }
+            }
+            team.inviteUrl?.let { link ->
+                var showQr by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { showQr = !showQr }) { Text(if (showQr) "Hide the QR code" else "Show a QR code to scan") }
+                if (showQr) InviteQrCode(link, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
             for (member in team.members) {
                 val role = if (member.role == "captain") " (captain)" else ""

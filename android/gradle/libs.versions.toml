@@ -24,6 +24,8 @@ googleid = "1.1.1"
 playServicesLocation = "21.4.0"
 # The OpenGL build: the default artifact only installs on phones with Vulkan.
 maplibre = "13.8.0"
+# QR codes for team invites; the pure-Java encoder, no Android part.
+zxing = "3.5.4"
 
 compileSdk = "37"
 # Compose 1.13 needs the 37.1 minor SDK release to compile against.
@@ -60,6 +62,7 @@ androidx-credentials-play-services = { module = "androidx.credentials:credential
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 maplibre-android = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
