@@ -31,3 +31,7 @@ WHERE v.map_id = $1 AND v.version = $2;
 
 -- name: SetState :exec
 UPDATE races SET state = $2 WHERE id = $1;
+
+-- name: MarkAllSeen :exec
+-- Everyone is present at the start; from here presence comes from sync and pins.
+UPDATE race_participants SET last_seen_at = $2 WHERE race_id = $1;

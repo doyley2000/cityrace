@@ -194,6 +194,21 @@ func (q *Queries) ListParticipants(ctx context.Context, raceID uuid.UUID) ([]uui
 	return items, nil
 }
 
+const markAllSeen = `-- name: MarkAllSeen :exec
+UPDATE race_participants SET last_seen_at = $2 WHERE race_id = $1
+`
+
+type MarkAllSeenParams struct {
+	RaceID     uuid.UUID
+	LastSeenAt *time.Time
+}
+
+// Everyone is present at the start; from here presence comes from sync and pins.
+func (q *Queries) MarkAllSeen(ctx context.Context, arg MarkAllSeenParams) error {
+	_, err := q.db.Exec(ctx, markAllSeen, arg.RaceID, arg.LastSeenAt)
+	return err
+}
+
 const openSoloRace = `-- name: OpenSoloRace :one
 SELECT id FROM races
 WHERE created_by = $1 AND map_id = $2 AND team_id IS NULL AND status IN ('lobby', 'in_progress')

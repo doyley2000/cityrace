@@ -30,3 +30,10 @@ UPDATE races SET state = $2 WHERE id = $1;
 
 -- name: SetOutcome :exec
 UPDATE races SET status = $2, finished_at = $3 WHERE id = $1;
+
+-- name: SeenAt :exec
+-- A live pin: the racer is heard from and located without a sync.
+UPDATE race_participants
+SET last_seen_at = @at, last_location_at = @at,
+    last_location = ST_SetSRID(ST_MakePoint(@lng::float8, @lat::float8), 4326)::geography
+WHERE race_id = @race_id AND user_id = @user_id;

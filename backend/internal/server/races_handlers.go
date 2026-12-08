@@ -123,6 +123,9 @@ func (h *Handler) StartRace(ctx context.Context, req *gen.StartRaceReq, p gen.St
 	} else if err != nil {
 		return nil, err
 	}
+	lobby := r
+	lobby.Status = "lobby"
+	h.announce(lobby, r)
 	return raceOut(r), nil
 }
 
@@ -134,5 +137,15 @@ func (h *Handler) AbandonRace(ctx context.Context, p gen.AbandonRaceParams) (gen
 	} else if err != nil {
 		return nil, err
 	}
+	open := r
+	open.Status = "in_progress"
+	h.announce(open, r)
 	return raceOut(r), nil
+}
+
+// announce tells connected teammates what changed (best-effort, B8).
+func (h *Handler) announce(before, after races.Race) {
+	if h.deps.Realtime != nil {
+		h.deps.Realtime.Changed(before, after)
+	}
 }

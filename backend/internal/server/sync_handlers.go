@@ -76,6 +76,7 @@ func (h *Handler) SyncRace(ctx context.Context, req *gen.SyncRequest, p gen.Sync
 		}
 	}
 	id := uuid.UUID(p.RaceId)
+	before, beforeErr := h.deps.Races.Get(ctx, id, user)
 	res, err := h.deps.Sync.Sync(ctx, id, user, in)
 	if pr, ok := syncRaceProblem(ctx, err); ok {
 		return pr, nil
@@ -85,6 +86,9 @@ func (h *Handler) SyncRace(ctx context.Context, req *gen.SyncRequest, p gen.Sync
 	race, err := h.deps.Races.Get(ctx, id, user)
 	if err != nil {
 		return nil, err
+	}
+	if beforeErr == nil {
+		h.announce(before, race)
 	}
 	out := &gen.SyncResponse{
 		AcceptedEventIds: make([]gen.UUID, len(res.Accepted)), DuplicateEventIds: make([]gen.UUID, len(res.Duplicate)),

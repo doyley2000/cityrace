@@ -24,6 +24,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/platform/db/dbtest"
 	"github.com/doyley2000/cityrace/backend/internal/platform/s3/s3test"
 	"github.com/doyley2000/cityrace/backend/internal/races"
+	"github.com/doyley2000/cityrace/backend/internal/realtime"
 	racesync "github.com/doyley2000/cityrace/backend/internal/sync"
 	"github.com/doyley2000/cityrace/backend/internal/teams"
 )
@@ -47,6 +48,7 @@ type authHarness struct {
 	races  *races.Service
 	sync   *racesync.Service
 	boards *leaderboard.Service
+	hub    *realtime.Hub
 	pool   *pgxpool.Pool
 }
 
@@ -54,6 +56,7 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 	pool := dbtest.Pool(t)
 	as := assets.NewService(pool, s3test.Require(t))
 	rs, ss, ls := races.NewService(pool), racesync.NewService(pool), leaderboard.NewService(pool)
+	hub := realtime.NewHub(rs, ss)
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	v, err := mapdef.New()
 	if err != nil {
@@ -72,11 +75,13 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 		Sync:     ss,
 
 		Leaderboard: ls,
+		Realtime:    hub,
+		PublicURL:   "https://api.test",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &authHarness{t: t, h: h, assets: as, races: rs, sync: ss, boards: ls, pool: pool}
+	return &authHarness{t: t, h: h, assets: as, races: rs, sync: ss, boards: ls, hub: hub, pool: pool}
 }
 
 // do sends a request, checks it against the contract and decodes the JSON body.
