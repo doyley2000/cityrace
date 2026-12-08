@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -76,6 +77,13 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
         ) {
             askActivity.launch(Manifest.permission.ACTIVITY_RECOGNITION)
         }
+    }
+    // A racer walks with the phone in a pocket: while the race is on, a foreground service (with
+    // its notification) keeps the app, and so the positions and the sync, going behind a locked screen.
+    val following = race.finish == null && !race.closed
+    DisposableEffect(screen.raceId, following) {
+        if (following) RaceService.start(context)
+        onDispose { RaceService.stop(context) }
     }
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
     val team by actions.team.collectAsStateWithLifecycle()

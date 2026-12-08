@@ -5,6 +5,10 @@
     <!-- Starting a race and checking in at stops need the player's position. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- A race goes on with the phone locked: a foreground service of type "location", with its notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A map's movement rules (no cycling, no driving) are judged from the phone's activity recognition. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission
@@ -45,6 +49,11 @@
                 <data android:pathPrefix="/join/" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".feature.race.RaceService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
