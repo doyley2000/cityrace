@@ -32,6 +32,7 @@ class AppController(
     private val api: CityRaceApi,
     private val bundles: BundleStore,
     private val assets: AssetFetcher,
+    private val activeRace: ActiveRaceStore = MemoryActiveRaceStore(),
     private val device: suspend () -> DeviceInfo
 ) {
     private val mutable = MutableStateFlow(AppState())
@@ -44,10 +45,16 @@ class AppController(
         val user = api.session()
         if (user == null) {
             mutable.value = AppState(screen = Screen.SignIn)
-        } else {
-            mutable.value = AppState(user = user, screen = Screen.Catalogue())
-            loadCatalogue()
+            return
         }
+        // A race in play comes first, and needs no network: its bundle is on the device.
+        val race = activeRace.load()
+        if (race != null && user.id in race.users && bundles.installed(race.mapId, race.mapVersion) != null) {
+            mutable.value = AppState(user = user, screen = race)
+            return
+        }
+        mutable.value = AppState(user = user, screen = Screen.Catalogue())
+        loadCatalogue()
     }
 
     suspend fun signInWithGoogle(idToken: String, nonce: String?) = signIn { api.signInWithGoogle(idToken, nonce, device()).user }
@@ -200,12 +207,32 @@ class AppController(
         racing(api.startRace(raceId, location))
     }
 
-    private fun racing(race: Race) {
+    private suspend fun racing(race: Race) {
         val lobby = state.value.screen as? Screen.Lobby ?: return
         if (race.status != "in_progress") return
-        mutable.update {
-            it.copy(screen = Screen.Racing(race.id, race.mapId, race.mapVersion, race.mapTitle ?: lobby.mapTitle, race.startedAt))
+        val users = race.participantUserIds.ifEmpty { listOfNotNull(state.value.user?.id) }
+        val racing = Screen.Racing(race.id, race.mapId, race.mapVersion, race.mapTitle ?: lobby.mapTitle, race.startedAt, users)
+        activeRace.save(racing)
+        mutable.update { it.copy(screen = racing) }
+    }
+
+    /** The race is over (finished, timed out or closed by the server): back to the catalogue. */
+    suspend fun closeRace() {
+        if (state.value.screen !is Screen.Racing) return
+        activeRace.save(null)
+        mutable.update { it.copy(screen = Screen.Catalogue(), error = null) }
+        loadCatalogue()
+    }
+
+    /** Gives up the race in play. This needs the server, so it fails without a connection and the race goes on. */
+    suspend fun abandonRace() {
+        val racing = state.value.screen as? Screen.Racing ?: return
+        var abandoned = false
+        attempt {
+            api.abandonRace(racing.raceId)
+            abandoned = true
         }
+        if (abandoned) closeRace()
     }
 
     /** Leaves the lobby: a solo race is abandoned, a team is left (the server passes the captaincy on). */

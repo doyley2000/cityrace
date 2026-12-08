@@ -45,8 +45,34 @@ sealed interface Screen {
         val canStart: Boolean get() = raceId != null && isCaptain && download is Download.Ready && everyoneReady
     }
 
-    /** The clock is running. The race screen (A5) takes over from here. */
-    data class Racing(val raceId: String, val mapId: String, val mapVersion: Int, val mapTitle: String, val startedAt: Instant?) : Screen
+    /** The clock is running; the race screen plays it. [users] are the racers of this race (one when solo). */
+    data class Racing(
+        val raceId: String,
+        val mapId: String,
+        val mapVersion: Int,
+        val mapTitle: String,
+        val startedAt: Instant?,
+        val users: List<String> = emptyList()
+    ) : Screen
+}
+
+/**
+ * Remembers the race in play across app restarts, so a racer whose app was killed in a subway
+ * tunnel is back in the race without the network.
+ */
+interface ActiveRaceStore {
+    suspend fun load(): Screen.Racing?
+
+    /** Saves the race in play, or forgets it when [race] is null. */
+    suspend fun save(race: Screen.Racing?)
+}
+
+class MemoryActiveRaceStore(private var race: Screen.Racing? = null) : ActiveRaceStore {
+    override suspend fun load(): Screen.Racing? = race
+
+    override suspend fun save(race: Screen.Racing?) {
+        this.race = race
+    }
 }
 
 sealed interface Download {

@@ -177,6 +177,9 @@ class CityRaceApi(
 
     suspend fun race(raceId: String): Race = authorized("GET", "/v1/races/${seg(raceId)}", Race.serializer())
 
+    /** The race exactly as the server sent it (a `Race` JSON object), for the offline engine to reconcile from. */
+    suspend fun raceSnapshot(raceId: String): String = authorizedRaw("GET", "/v1/races/${seg(raceId)}").text
+
     /** Starts the clock. The server stamps `started_at` (CLAUDE.md §4) and checks the start area and team readiness. */
     suspend fun startRace(raceId: String, location: Fix): Race = authorized(
         "POST",
@@ -194,6 +197,36 @@ class CityRaceApi(
      * value is the `SyncResponse` body. Idempotent by `event_id`, so sending a batch twice is safe.
      */
     suspend fun sync(raceId: String, body: String): String = authorizedRaw("POST", "/v1/races/${seg(raceId)}/sync", bodyText = body).text
+
+    /**
+     * Asks where to upload a photo taken during a race. [mediaId] is made up by the app when the
+     * photo is taken, so asking twice for the same photo is safe. PUT the file to the slot's URL
+     * with exactly the slot's headers.
+     */
+    suspend fun createMediaUpload(
+        raceId: String,
+        mediaId: String,
+        kind: String,
+        mimeType: String,
+        bytes: Long,
+        capturedAt: Timestamp,
+        sha256: String? = null,
+        stopId: String? = null
+    ): UploadSlot = authorized(
+        "POST",
+        "/v1/races/${seg(raceId)}/media",
+        UploadSlot.serializer(),
+        body =
+        buildJsonObject {
+            put("media_id", mediaId)
+            put("kind", kind)
+            put("mime_type", mimeType)
+            put("bytes", bytes)
+            put("captured_at", CityRaceJson.encodeToJsonElement(InstantSerializer, capturedAt))
+            sha256?.let { put("sha256", it) }
+            stopId?.let { put("stop_id", it) }
+        }
+    )
 
     suspend fun leaderboard(
         mapId: String,

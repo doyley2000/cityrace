@@ -54,7 +54,11 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all {
+            it.useJUnitPlatform()
+            // The race tests play the example bundle in contracts/examples.
+            it.systemProperty("cityrace.contracts", rootDir.resolve("../contracts").path)
+        }
     }
 }
 

@@ -13,6 +13,7 @@ import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -24,12 +25,14 @@ class AppControllerTest {
 
     private val server = FakeServer()
     private val tokens = MemoryTokenStore()
+    private val records = MemoryBundleRecords()
+    private val active = MemoryActiveRaceStore()
     private val here = Fix(40.75236, -73.97744, 8.0, Instant.parse("2026-12-08T12:00:30Z"))
 
     private fun controller(): AppController {
         val api = CityRaceApi(server, "http://api.test", tokens, now = { Instant.parse("2026-12-08T12:00:00Z") })
         val fetcher = AssetFetcher { url -> server.send(HttpRequest("GET", url)).body }
-        return AppController(api, BundleStore(MemoryBundleRecords(), dir), fetcher) { DeviceInfo("device-1", "android") }
+        return AppController(api, BundleStore(records, dir), fetcher, active) { DeviceInfo("device-1", "android") }
     }
 
     private suspend fun signedIn(): AppController = controller().also { it.signInDev("me@example.com", "Me") }
@@ -263,5 +266,55 @@ class AppControllerTest {
         app.leave()
         assertTrue(server.log.contains("DELETE /v1/teams/team-1/members/user-me"))
         assertTrue(app.state.value.screen is Screen.Catalogue)
+    }
+
+    private suspend fun racing(): AppController {
+        val app = signedIn()
+        app.openMap(server.map)
+        app.startSolo()
+        app.download()
+        app.start(here)
+        return app
+    }
+
+    @Test
+    fun `a race in play is picked up after a restart without the network`() = runBlocking {
+        val before = racing().state.value.screen as Screen.Racing
+        assertEquals(listOf("user-me"), before.users)
+
+        server.offline = true
+        server.log.clear()
+        val app = controller()
+        app.restore()
+        assertEquals(before, app.state.value.screen)
+        assertEquals("Me", app.state.value.user?.displayName)
+        assertTrue(server.log.isEmpty())
+    }
+
+    @Test
+    fun `closing a race that is over returns to the catalogue and forgets it`() = runBlocking {
+        val app = racing()
+        app.closeRace()
+        assertEquals(Screen.Catalogue(listOf(server.map), loaded = true), app.state.value.screen)
+        assertEquals(null, active.load())
+        val again = controller()
+        again.restore()
+        assertTrue(again.state.value.screen is Screen.Catalogue)
+    }
+
+    @Test
+    fun `giving up needs the server, and the race goes on without it`() = runBlocking {
+        val app = racing()
+        server.offline = true
+        app.abandonRace()
+        assertTrue(app.state.value.screen is Screen.Racing)
+        assertEquals("No connection. Check your signal and try again.", app.state.value.error)
+        assertNotNull(active.load())
+
+        server.offline = false
+        app.abandonRace()
+        assertTrue(app.state.value.screen is Screen.Catalogue)
+        assertTrue("POST /v1/races/race-1/abandon" in server.log)
+        assertEquals(null, active.load())
     }
 }

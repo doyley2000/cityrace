@@ -1,9 +1,7 @@
 package app.cityrace.android.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,12 +18,14 @@ import app.cityrace.android.feature.auth.SignInScreen
 import app.cityrace.android.feature.catalogue.CatalogueScreen
 import app.cityrace.android.feature.catalogue.MapDetailScreen
 import app.cityrace.android.feature.lobby.LobbyScreen
+import app.cityrace.android.feature.race.RaceScreen
 import app.cityrace.android.flow.AppState
 import app.cityrace.android.flow.Screen
+import app.cityrace.android.race.RaceView
 
 /** Draws whichever screen the flow is on. Navigation is the flow's state, so there is no back stack to keep in step. */
 @Composable
-fun AppScreen(state: AppState, actions: AppViewModel) {
+fun AppScreen(state: AppState, race: RaceView?, actions: AppViewModel) {
     Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 12.dp)) {
             when (val screen = state.screen) {
@@ -66,22 +66,17 @@ fun AppScreen(state: AppState, actions: AppViewModel) {
                         onProblem = actions::report
                     )
                 }
-                is Screen.Racing -> RacingPlaceholder(screen)
+                is Screen.Racing -> {
+                    // Back must not drop a running race by accident; giving up is a button with a question.
+                    BackHandler {}
+                    if (race == null) {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    } else {
+                        RaceScreen(state, screen, race, actions)
+                    }
+                }
             }
         }
-    }
-}
-
-/** Shown once the clock runs. The race screen (stops, challenges, check-in) replaces it in A5. */
-@Composable
-private fun RacingPlaceholder(screen: Screen.Racing) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(text = screen.mapTitle, style = MaterialTheme.typography.headlineMedium)
-        Text(text = "The clock is running.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
