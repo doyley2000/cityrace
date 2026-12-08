@@ -584,6 +584,7 @@ paths:
       operationId: getMap
       summary: Map details (current version metadata, no answers)
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Map card
           content:
@@ -609,6 +610,7 @@ paths:
           in: header
           schema: {type: string}
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Bundle
           headers:
@@ -638,6 +640,9 @@ paths:
                 map_id: {$ref: "#/components/schemas/Slug"}
                 name: {type: string, minLength: 2, maxLength: 40}
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
         "201":
           description: Team created
           content:
@@ -659,6 +664,7 @@ paths:
               properties:
                 invite_code: {$ref: "#/components/schemas/InviteCode"}
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Joined (idempotent if already a member)
           content:
@@ -678,6 +684,7 @@ paths:
       operationId: getTeam
       summary: Get team lobby state
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Team
           content:
@@ -693,6 +700,9 @@ paths:
       operationId: rotateInviteCode
       summary: Captain rotates the invite code
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
         "200":
           description: New code
           content:
@@ -711,6 +721,8 @@ paths:
       operationId: removeTeamMember
       summary: Leave the team (self) or remove a member (captain, lobby only)
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "204": {description: "Removed"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "409": {$ref: "#/components/responses/Conflict"}
@@ -732,6 +744,9 @@ paths:
                 ready: {type: boolean}
                 bundle_sha256: {type: string, pattern: "^[a-f0-9]{64}$"}
       responses:
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Updated team
@@ -759,6 +774,9 @@ paths:
                 map_version: {type: integer, minimum: 1}
                 team_id: {$ref: "#/components/schemas/Uuid"}
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "201":
           description: Race in `lobby`
           content:
@@ -774,6 +792,7 @@ paths:
       operationId: getRace
       summary: Authoritative race state
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Race
           content:
@@ -803,6 +822,9 @@ paths:
               properties:
                 location: {$ref: "#/components/schemas/Fix"}
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "200":
           description: Race `in_progress`
           content:
@@ -821,6 +843,9 @@ paths:
       operationId: abandonRace
       summary: Give up (captain/solo). Pending offline events should be synced first.
       responses:
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Race `abandoned`
@@ -835,6 +860,9 @@ paths:
       operationId: getRaceResult
       summary: Final result breakdown (splits, penalties, rank)
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "200":
           description: Result
           content:
@@ -871,6 +899,8 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/SyncRequest"}
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "200":
           description: Batch processed
           content:
@@ -914,6 +944,11 @@ paths:
                   description: Iteration 2 hook. Which map `video_triggers[].event` produced this clip.
                   enum: [stop_arrival, challenge_start, challenge_complete, burst, race_finish]
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "415": {$ref: "#/components/responses/UnsupportedMedia"}
         "201":
           description: Upload slot (idempotent per media_id)
           content:
@@ -946,6 +981,7 @@ paths:
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
+        "404": {$ref: "#/components/responses/NotFound"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "200":
           description: Ranked entries (lowest adjusted time first)
@@ -969,6 +1005,9 @@ paths:
               properties:
                 race_id: {$ref: "#/components/schemas/Uuid"}
       responses:
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
         "201":
           description: Ticket
           content:
