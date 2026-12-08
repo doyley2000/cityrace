@@ -2,11 +2,14 @@ package app.cityrace.android.race
 
 import app.cityrace.offline.Breadcrumb
 import app.cityrace.offline.BreadcrumbStore
+import app.cityrace.offline.MotionSegment
+import app.cityrace.offline.MotionStore
 import app.cityrace.offline.Outbox
 import app.cityrace.offline.OutboxEvent
 import app.cityrace.offline.RaceStateStore
 import app.cityrace.offline.RejectedEvent
 import app.cityrace.offline.StoredBreadcrumb
+import app.cityrace.offline.StoredMotion
 
 /** The offline stores as plain collections, enough for the race session's tests. */
 class MemoryOutbox : Outbox {
@@ -64,5 +67,21 @@ class MemoryRaceStates : RaceStateStore {
 
     override suspend fun delete(raceId: String) {
         saved.remove(raceId)
+    }
+}
+
+class MemoryMotion : MotionStore {
+    val segments = mutableListOf<MotionSegment>()
+    private var synced = 0
+
+    override suspend fun append(raceId: String, segment: MotionSegment) {
+        segments += segment
+    }
+
+    override suspend fun pending(raceId: String, limit: Int): List<StoredMotion> =
+        segments.drop(synced).take(limit).mapIndexed { index, segment -> StoredMotion(synced + index + 1L, segment) }
+
+    override suspend fun markSynced(raceId: String, throughId: Long) {
+        synced = maxOf(synced, throughId.toInt())
     }
 }

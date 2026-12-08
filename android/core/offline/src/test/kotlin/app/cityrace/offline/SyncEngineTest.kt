@@ -18,11 +18,12 @@ import org.junit.jupiter.api.Test
 class SyncEngineTest {
     private val outbox = MemoryOutbox()
     private val breadcrumbs = MemoryBreadcrumbs()
+    private val motion = MemoryMotion()
     private val race = "0193a5b0-0000-7000-8000-000000000001"
     private val device = "0193a5b0-0000-7000-8000-00000000d0d0"
 
     private fun engine(transport: SyncTransport, eventBatch: Int = 500, breadcrumbBatch: Int = 2000) =
-        SyncEngine(outbox, breadcrumbs, transport, device, eventBatch = eventBatch, breadcrumbBatch = breadcrumbBatch)
+        SyncEngine(outbox, breadcrumbs, transport, device, eventBatch = eventBatch, breadcrumbBatch = breadcrumbBatch, motion = motion)
 
     private suspend fun queue(count: Int): List<OutboxEvent> = (1..count).map { i -> event(race, i * 1000L).also { outbox.append(it) } }
 
@@ -119,6 +120,34 @@ class SyncEngineTest {
         val summary = engine(transport).drain(race)
         assertEquals(1, summary.synced)
         assertNull(summary.race)
+    }
+
+    @Test
+    fun `motion segments ride along and are sent once, even with nothing else to send`() = runBlocking {
+        motion.append(race, MotionSegment(0, 30_000, "walking", "high"))
+        motion.append(race, MotionSegment(30_000, 75_000, "running", "medium"))
+        motion.append("another-race", MotionSegment(0, 1, "cycling", "low"))
+
+        val transport = ScriptedTransport(acceptEverything)
+        val summary = engine(transport).drain(race)
+
+        assertEquals(2, summary.motion)
+        assertEquals(1, transport.requests.size)
+        val sent = transport.requests[0].getValue("motion").jsonArray
+        assertEquals(
+            listOf(
+                """{"t_start":0,"t_end":30000,"activity":"walking","confidence":"high"}""",
+                """{"t_start":30000,"t_end":75000,"activity":"running","confidence":"medium"}"""
+            ),
+            sent.map { it.toString() }
+        )
+        assertTrue(eventIds(transport.requests[0]).isEmpty())
+        assertTrue(motion.pending(race, 10).isEmpty())
+        assertEquals(1, motion.pending("another-race", 10).size)
+
+        // Nothing new: nothing is sent.
+        engine(transport).drain(race)
+        assertEquals(1, transport.requests.size)
     }
 
     @Test

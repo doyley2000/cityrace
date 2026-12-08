@@ -60,6 +60,25 @@ class MemoryBreadcrumbs : BreadcrumbStore {
     override suspend fun pendingCount(raceId: String): Int = rows.count { it.raceId == raceId && !it.synced }
 }
 
+class MemoryMotion : MotionStore {
+    private data class Row(val id: Long, val raceId: String, val segment: MotionSegment, var synced: Boolean = false)
+
+    private val rows = mutableListOf<Row>()
+
+    val segments: List<MotionSegment> get() = rows.map { it.segment }
+
+    override suspend fun append(raceId: String, segment: MotionSegment) {
+        rows += Row(rows.size + 1L, raceId, segment)
+    }
+
+    override suspend fun pending(raceId: String, limit: Int): List<StoredMotion> =
+        rows.filter { it.raceId == raceId && !it.synced }.take(limit).map { StoredMotion(it.id, it.segment) }
+
+    override suspend fun markSynced(raceId: String, throughId: Long) {
+        rows.filter { it.raceId == raceId && it.id <= throughId }.forEach { it.synced = true }
+    }
+}
+
 class MemoryBundleRecords : BundleRecords {
     private val bundles = mutableMapOf<Pair<String, Int>, Pair<BundleRecord, List<BundleAsset>>>()
 

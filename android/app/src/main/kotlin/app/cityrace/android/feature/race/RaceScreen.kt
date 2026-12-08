@@ -1,6 +1,9 @@
 package app.cityrace.android.feature.race
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cityrace.android.AppViewModel
@@ -58,6 +62,19 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
         while (true) {
             elapsedMs = actions.raceElapsedMs()
             delay(CLOCK_TICK_MS)
+        }
+    }
+    // The map's movement rules are judged from what the phone says the racer is doing (walking,
+    // cycling, driving). From Android 10 that needs the racer's yes; a no only means those rules
+    // have nothing to go on, the race itself goes on.
+    val context = LocalContext.current
+    val askActivity = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(screen.raceId, race.recordsMotion) {
+        if (race.recordsMotion &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askActivity.launch(Manifest.permission.ACTIVITY_RECOGNITION)
         }
     }
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }

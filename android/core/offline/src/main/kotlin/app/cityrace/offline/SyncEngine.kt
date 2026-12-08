@@ -29,6 +29,7 @@ data class SyncSummary(
     val synced: Int = 0,
     val rejected: List<RejectedEvent> = emptyList(),
     val breadcrumbs: Int = 0,
+    val motion: Int = 0,
     /** The server's latest `Race` snapshot (JSON), to reconcile the optimistic state from. Null if nothing was sent. */
     val race: String? = null
 )
@@ -44,7 +45,7 @@ data class Backoff(val baseSeconds: Double = 2.0, val capSeconds: Double = 300.0
 }
 
 /**
- * Drains the outbox to the server: batches of at most 500 events and 2,000 breadcrumbs, oldest
+ * Drains the outbox to the server: batches of at most 500 events, 2,000 breadcrumbs and 2,000 motion segments, oldest
  * first. Sync is idempotent by `event_id`, so a batch that was sent but whose answer was lost is
  * simply sent again (CLAUDE.md §4). Two callers never send the same batch at once.
  */
@@ -55,7 +56,9 @@ class SyncEngine(
     private val deviceId: String,
     private val newBatchId: () -> String = { java.util.UUID.randomUUID().toString() },
     private val eventBatch: Int = 500,
-    private val breadcrumbBatch: Int = 2000
+    private val breadcrumbBatch: Int = 2000,
+    private val motion: MotionStore = NoMotion,
+    private val motionBatch: Int = 2000
 ) {
     private val lock = Mutex()
 
@@ -68,9 +71,10 @@ class SyncEngine(
         while (true) {
             val events = outbox.pending(raceId, eventBatch)
             val crumbs = breadcrumbs.pending(raceId, breadcrumbBatch)
-            if (events.isEmpty() && crumbs.isEmpty()) break
+            val segments = motion.pending(raceId, motionBatch)
+            if (events.isEmpty() && crumbs.isEmpty() && segments.isEmpty()) break
 
-            val response = Json.parseToJsonElement(transport.sync(raceId, request(events, crumbs))).jsonObject
+            val response = Json.parseToJsonElement(transport.sync(raceId, request(events, crumbs, segments))).jsonObject
             val synced = response.ids("accepted_event_ids") + response.ids("duplicate_event_ids")
             val rejected =
                 (response["rejected"] as? JsonArray).orEmpty().map {
@@ -80,12 +84,14 @@ class SyncEngine(
             outbox.markSynced(synced)
             outbox.markRejected(rejected)
             crumbs.lastOrNull()?.let { breadcrumbs.markSynced(raceId, it.id) }
+            segments.lastOrNull()?.let { motion.markSynced(raceId, it.id) }
 
             summary =
                 SyncSummary(
                     synced = summary.synced + synced.size,
                     rejected = summary.rejected + rejected,
                     breadcrumbs = summary.breadcrumbs + crumbs.size,
+                    motion = summary.motion + segments.size,
                     race = (response["race"] as? JsonObject)?.toString() ?: summary.race
                 )
             val settled = synced.toSet() + rejected.map { it.eventId }
@@ -94,7 +100,7 @@ class SyncEngine(
         summary
     }
 
-    private fun request(events: List<OutboxEvent>, crumbs: List<StoredBreadcrumb>): String = buildJsonObject {
+    private fun request(events: List<OutboxEvent>, crumbs: List<StoredBreadcrumb>, segments: List<StoredMotion>): String = buildJsonObject {
         put("device_id", deviceId)
         put("batch_id", newBatchId())
         // Each event is the stored payload, untouched.
@@ -109,6 +115,20 @@ class SyncEngine(
                             put("lng", crumb.lng)
                             put("acc", crumb.acc)
                             crumb.spd?.let { put("spd", it) }
+                        }
+                    )
+                }
+            }
+        }
+        if (segments.isNotEmpty()) {
+            putJsonArray("motion") {
+                segments.forEach { (_, segment) ->
+                    add(
+                        buildJsonObject {
+                            put("t_start", segment.tStart)
+                            put("t_end", segment.tEnd)
+                            put("activity", segment.activity)
+                            put("confidence", segment.confidence)
                         }
                     )
                 }

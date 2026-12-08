@@ -5,11 +5,14 @@ import app.cityrace.offline.BreadcrumbStore
 import app.cityrace.offline.BundleAsset
 import app.cityrace.offline.BundleRecord
 import app.cityrace.offline.BundleRecords
+import app.cityrace.offline.MotionSegment
+import app.cityrace.offline.MotionStore
 import app.cityrace.offline.Outbox
 import app.cityrace.offline.OutboxEvent
 import app.cityrace.offline.RaceStateStore
 import app.cityrace.offline.RejectedEvent
 import app.cityrace.offline.StoredBreadcrumb
+import app.cityrace.offline.StoredMotion
 
 internal class RoomOutbox(private val dao: OutboxDao) : Outbox {
     override suspend fun append(event: OutboxEvent) =
@@ -40,6 +43,16 @@ internal class RoomBreadcrumbStore(private val dao: BreadcrumbDao) : BreadcrumbS
     override suspend fun markSynced(raceId: String, throughId: Long) = dao.markSynced(raceId.lowercase(), throughId)
 
     override suspend fun pendingCount(raceId: String): Int = dao.pendingCount(raceId.lowercase())
+}
+
+internal class RoomMotionStore(private val dao: MotionDao) : MotionStore {
+    override suspend fun append(raceId: String, segment: MotionSegment) =
+        dao.insert(MotionEntity(0, raceId.lowercase(), segment.tStart, segment.tEnd, segment.activity, segment.confidence))
+
+    override suspend fun pending(raceId: String, limit: Int): List<StoredMotion> =
+        dao.pending(raceId.lowercase(), limit).map { StoredMotion(it.id, MotionSegment(it.tStart, it.tEnd, it.activity, it.confidence)) }
+
+    override suspend fun markSynced(raceId: String, throughId: Long) = dao.markSynced(raceId.lowercase(), throughId)
 }
 
 internal class RoomRaceStateStore(private val dao: RaceStateDao) : RaceStateStore {

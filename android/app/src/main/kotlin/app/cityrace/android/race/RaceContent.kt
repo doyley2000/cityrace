@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 
@@ -44,7 +45,9 @@ data class RaceContent(
     val safetyNotes: String?,
     val stops: List<StopContent>,
     val breadcrumbIntervalSeconds: Int,
-    val breadcrumbMinDistanceM: Double
+    val breadcrumbMinDistanceM: Double,
+    /** The map wants the phone's motion activity recorded, for its movement rules. */
+    val recordMotion: Boolean = true
 ) {
     fun stop(id: String): StopContent? = stops.firstOrNull { it.id == id }
 
@@ -69,7 +72,8 @@ data class RaceContent(
                     (it as? JsonObject)?.let { stop -> stop(stop, locale, dwell, lookback) }
                 },
                 breadcrumbIntervalSeconds = telemetry?.int("breadcrumb_interval_seconds") ?: 10,
-                breadcrumbMinDistanceM = telemetry?.double("breadcrumb_min_distance_m") ?: 15.0
+                breadcrumbMinDistanceM = telemetry?.double("breadcrumb_min_distance_m") ?: 15.0,
+                recordMotion = (telemetry?.get("record_motion_activity") as? JsonPrimitive)?.booleanOrNull ?: true
             )
         }
 

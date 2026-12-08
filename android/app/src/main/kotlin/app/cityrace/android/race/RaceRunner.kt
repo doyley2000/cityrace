@@ -51,6 +51,11 @@ class RaceRunner(
     /** Milliseconds on the race clock, for the timer on screen. */
     fun elapsedMs(): Long = session?.elapsedMs() ?: 0
 
+    /** What the phone's activity recognition says the racer is doing (see [RaceSession.onActivity]). */
+    suspend fun onActivity(activity: String, confidence: String) {
+        session?.onActivity(activity, confidence)
+    }
+
     /** The racer's switch for letting the team see where they are. */
     suspend fun setSharing(on: Boolean) {
         teamLink?.setSharing(on)

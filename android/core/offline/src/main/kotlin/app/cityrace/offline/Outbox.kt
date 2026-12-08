@@ -52,6 +52,36 @@ interface BreadcrumbStore {
     suspend fun pendingCount(raceId: String): Int
 }
 
+/**
+ * One stretch of one kind of movement, as the phone's own activity recognition saw it (api.yaml
+ * `MotionSegment`). Times are monotonic milliseconds since the race started. [activity] is one of
+ * the contract's `Activity` values and [confidence] is `low`, `medium` or `high`.
+ */
+data class MotionSegment(val tStart: Long, val tEnd: Long, val activity: String, val confidence: String)
+
+/** A stored segment with the id to pass to [MotionStore.markSynced]. */
+data class StoredMotion(val id: Long, val segment: MotionSegment)
+
+/** Motion segments waiting to be synced. The server judges the map's movement rules from them. */
+interface MotionStore {
+    suspend fun append(raceId: String, segment: MotionSegment)
+
+    /** The oldest unsynced segments of a race. */
+    suspend fun pending(raceId: String, limit: Int): List<StoredMotion>
+
+    /** Marks every segment of a race up to and including [throughId] as synced. */
+    suspend fun markSynced(raceId: String, throughId: Long)
+}
+
+/** For callers that record no motion: keeps nothing, has nothing to send. */
+object NoMotion : MotionStore {
+    override suspend fun append(raceId: String, segment: MotionSegment) = Unit
+
+    override suspend fun pending(raceId: String, limit: Int): List<StoredMotion> = emptyList()
+
+    override suspend fun markSynced(raceId: String, throughId: Long) = Unit
+}
+
 /** The engine's state per race (an encoded `RaceState`), so a race survives the app being killed. */
 interface RaceStateStore {
     suspend fun save(raceId: String, state: String)
