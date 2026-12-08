@@ -8,7 +8,8 @@ Checks:
   4. The bundle transform (plaintext answers -> salted hashes) produces a document that
      still validates (bundle form), and is written to contracts/examples/ for client devs.
   5. contracts/examples/realtime/*.json validate against realtime.json.
-  6. Shared vectors (answer normalisation, geofence) match scripts/reference_impl.py.
+  6. Shared vectors (answer normalisation, geofence) match scripts/reference_impl.py, and scoring
+     scenarios match scripts/reference_engine.py.
 
 Usage: python3 scripts/validate_contracts.py   (requires: pip install jsonschema)
 OpenAPI is linted separately: npx @redocly/cli lint contracts/api.yaml
@@ -25,6 +26,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from jsonschema.validators import validator_for
 
+import reference_engine
 import reference_impl as ref
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -205,6 +207,17 @@ def check_vectors() -> None:
         if got["allowed"] != c["expected"]["allowed"] or not _close(got["best_distance_m"], c["expected"]["best_distance_m"], tol):
             fail(f"{p.name}: manual_checkin '{c['note']}' got {got}")
     print(f"ok   vectors {p.relative_to(ROOT)}  ({n} cases)")
+
+    p = EXAMPLES / "scoring-scenarios.json"
+    v = load(p)
+    names = [sc["name"] for sc in v["scenarios"]]
+    if len(set(names)) != len(names):
+        fail(f"{p.name}: duplicate scenario names")
+    for sc in v["scenarios"]:
+        got = reference_engine.run_scenario(sc)
+        if got != sc["expected"]:
+            fail(f"{p.name}: scenario {sc['name']!r} does not match scripts/reference_engine.py")
+    print(f"ok   vectors {p.relative_to(ROOT)}  ({len(names)} scenarios)")
 
 
 def main() -> int:

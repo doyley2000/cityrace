@@ -1,0 +1,3924 @@
+{
+  "description": "Race engine scenarios. Spec: scripts/reference_engine.py (read its docstring first). Apply `events` in order to a race over `map` with racers `users`; every verdict in `expected.results` and the whole end state must match exactly. `refresh` entries are re-evaluation ticks, not wire events, and have no verdict.",
+  "scenarios": [
+    {
+      "name": "linear-solo-clean",
+      "note": "Clean linear run: no penalties, adjusted = raw.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 60000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 90000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 400000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75346,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 430000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e05",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 700000,
+          "stop_id": "c",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7536,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e06",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 745000,
+          "stop_id": "c",
+          "correct": true
+        },
+        {
+          "event_id": "e07",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 745999
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 60000,
+            "completed_ms": 90000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 400000,
+            "completed_ms": 430000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "c",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 700000,
+            "completed_ms": 745000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [],
+        "penalty_seconds": 0,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 745999,
+        "raw_elapsed_seconds": 745,
+        "adjusted_elapsed_seconds": 745
+      }
+    },
+    {
+      "name": "linear-solo-penalties",
+      "note": "Wrong answers and hints add time. A hint is charged once; a per-hint penalty overrides the map default; a navigation hint works before unlock, a challenge hint does not.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200,
+            "wrong_answer_penalty_seconds": 20
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            },
+            "hints": [
+              {
+                "applies_to": "navigation"
+              },
+              {
+                "applies_to": "challenge",
+                "penalty_seconds": 45
+              },
+              {
+                "applies_to": "challenge"
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "hint_index": 0
+        },
+        {
+          "event_id": "e02",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 11000,
+          "stop_id": "a",
+          "hint_index": 1
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 60000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 70000,
+          "stop_id": "a",
+          "hint_index": 1
+        },
+        {
+          "event_id": "e05",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 71000,
+          "stop_id": "a",
+          "hint_index": 1
+        },
+        {
+          "event_id": "e06",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 72000,
+          "stop_id": "a",
+          "hint_index": 2
+        },
+        {
+          "event_id": "e07",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 73000,
+          "stop_id": "a",
+          "hint_index": 3
+        },
+        {
+          "event_id": "e08",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 80000,
+          "stop_id": "a",
+          "correct": false
+        },
+        {
+          "event_id": "e09",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 85000,
+          "stop_id": "a",
+          "correct": false
+        },
+        {
+          "event_id": "e10",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 90000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e11",
+          "type": "movement_warning_ack",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "activity": "automotive"
+        },
+        {
+          "event_id": "e12",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 300000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e13",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 330000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e14",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 331000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "rejected",
+            "code": "invalid_payload"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e09",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e10",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e11",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e12",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e13",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e14",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 60000,
+            "completed_ms": 90000,
+            "attempts": 3,
+            "hints_used": 3,
+            "penalty_seconds": 325,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 300000,
+            "completed_ms": 330000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "hint",
+            "seconds": 120,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e01"
+          },
+          {
+            "reason": "hint",
+            "seconds": 45,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e04"
+          },
+          {
+            "reason": "hint",
+            "seconds": 120,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e06"
+          },
+          {
+            "reason": "wrong_answer",
+            "seconds": 20,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e08"
+          },
+          {
+            "reason": "wrong_answer",
+            "seconds": 20,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e09"
+          }
+        ],
+        "penalty_seconds": 325,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 331000,
+        "raw_elapsed_seconds": 331,
+        "adjusted_elapsed_seconds": 656
+      }
+    },
+    {
+      "name": "linear-order-and-geofence",
+      "note": "Rejections: stop out of order, unknown stop, attempt before unlock, fix outside the geofence, geofence unlock without a fix. Accuracy slack rescues a poor fix.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 11000,
+          "stop_id": "zz",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e03",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 12000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 13000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.753394,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e05",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 14000,
+          "stop_id": "a",
+          "method": "geofence"
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 15000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.753394,
+            "lng": -73.97722,
+            "accuracy_m": 40
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 16000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e08",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e09",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 21000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e10",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 22000,
+          "stop_id": "a",
+          "hint_index": 0
+        },
+        {
+          "event_id": "e11",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 23000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e12",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 24000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e02",
+            "result": "rejected",
+            "code": "unknown_stop"
+          },
+          {
+            "event_id": "e03",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e04",
+            "result": "rejected",
+            "code": "outside_geofence"
+          },
+          {
+            "event_id": "e05",
+            "result": "rejected",
+            "code": "invalid_payload"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e09",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e10",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e11",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e12",
+            "result": "rejected",
+            "code": "out_of_order"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 15000,
+            "completed_ms": 20000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "visible",
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": []
+          },
+          {
+            "stop_id": "c",
+            "state": "locked",
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": []
+          }
+        ],
+        "penalties": [],
+        "penalty_seconds": 0,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": false
+      }
+    },
+    {
+      "name": "manual-checkin",
+      "note": "The I'm Here fallback: one penalty per stop, refused when too far, when the stop disables it, or when a photo is required and missing.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200,
+            "manual_checkin_penalty_seconds": 90
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            },
+            "geofence": {
+              "manual_checkin": {
+                "enabled": false
+              }
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            },
+            "geofence": {
+              "radius_m": 30,
+              "manual_checkin": {
+                "require_photo": true,
+                "max_distance_m": 150
+              }
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "manual",
+          "fix": {
+            "lat": 40.756317,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 11000,
+          "stop_id": "a",
+          "method": "manual"
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 12000,
+          "stop_id": "a",
+          "method": "manual",
+          "fix": {
+            "lat": 40.754968,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 13000,
+          "stop_id": "a",
+          "method": "manual",
+          "fix": {
+            "lat": 40.754968,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e05",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "stop_id": "b",
+          "method": "manual",
+          "fix": {
+            "lat": 40.753999,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 110000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e08",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 120000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e09",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 200000,
+          "stop_id": "c",
+          "method": "manual",
+          "fix": {
+            "lat": 40.754499,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e10",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 201000,
+          "stop_id": "c",
+          "method": "manual",
+          "fix": {
+            "lat": 40.755039,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          },
+          "evidence_media_id": "m1"
+        },
+        {
+          "event_id": "e11",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 202000,
+          "stop_id": "c",
+          "method": "manual",
+          "fix": {
+            "lat": 40.754499,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          },
+          "evidence_media_id": "m1"
+        },
+        {
+          "event_id": "e12",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 210000,
+          "stop_id": "c",
+          "correct": true
+        },
+        {
+          "event_id": "e13",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 211000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "rejected",
+            "code": "manual_not_allowed"
+          },
+          {
+            "event_id": "e02",
+            "result": "rejected",
+            "code": "manual_not_allowed"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "rejected",
+            "code": "manual_not_allowed"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e09",
+            "result": "rejected",
+            "code": "manual_not_allowed"
+          },
+          {
+            "event_id": "e10",
+            "result": "rejected",
+            "code": "manual_not_allowed"
+          },
+          {
+            "event_id": "e11",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e12",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e13",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "manual",
+            "unlocked_ms": 12000,
+            "completed_ms": 20000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 90,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 110000,
+            "completed_ms": 120000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "c",
+            "state": "completed",
+            "unlock_method": "manual",
+            "unlocked_ms": 202000,
+            "completed_ms": 210000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 90,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "manual_checkin",
+            "seconds": 90,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e03"
+          },
+          {
+            "reason": "manual_checkin",
+            "seconds": 90,
+            "stop_id": "c",
+            "user": "u1",
+            "source_event_id": "e11"
+          }
+        ],
+        "penalty_seconds": 180,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 211000,
+        "raw_elapsed_seconds": 211,
+        "adjusted_elapsed_seconds": 391
+      }
+    },
+    {
+      "name": "skips",
+      "note": "Skip a visible stop and an unlocked stop; the third skip is over max_skips.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200,
+            "max_skips": 2,
+            "skip_penalty_seconds": 300
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "d",
+            "location": {
+              "lat": 40.7587,
+              "lng": -73.9787
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 5000,
+          "stop_id": "b"
+        },
+        {
+          "event_id": "e02",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a"
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 60000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 70000,
+          "stop_id": "b"
+        },
+        {
+          "event_id": "e05",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 80000,
+          "stop_id": "c"
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 90000,
+          "stop_id": "c",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7536,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 95000,
+          "stop_id": "c",
+          "correct": true
+        },
+        {
+          "event_id": "e08",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 200000,
+          "stop_id": "d",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7587,
+            "lng": -73.9787,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e09",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 210000,
+          "stop_id": "d",
+          "correct": true
+        },
+        {
+          "event_id": "e10",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 211000,
+          "stop_id": "d"
+        },
+        {
+          "event_id": "e11",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 212000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "rejected",
+            "code": "invalid_payload"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e09",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e10",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e11",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "skipped",
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 300,
+            "checkin_satisfied_user_ids": []
+          },
+          {
+            "stop_id": "b",
+            "state": "skipped",
+            "unlock_method": "geofence",
+            "unlocked_ms": 60000,
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 300,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "c",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 90000,
+            "completed_ms": 95000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "d",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 200000,
+            "completed_ms": 210000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "skip",
+            "seconds": 300,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e02"
+          },
+          {
+            "reason": "skip",
+            "seconds": 300,
+            "stop_id": "b",
+            "user": "u1",
+            "source_event_id": "e04"
+          }
+        ],
+        "penalty_seconds": 600,
+        "bonus_seconds": 0,
+        "skips_used": 2,
+        "finished": true,
+        "finished_ms": 212000,
+        "raw_elapsed_seconds": 212,
+        "adjusted_elapsed_seconds": 812
+      }
+    },
+    {
+      "name": "skips-disabled",
+      "note": "allow_skip = false refuses every skip.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200,
+            "allow_skip": false
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 5000,
+          "stop_id": "a"
+        },
+        {
+          "event_id": "e02",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 6000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 7000,
+          "stop_id": "a"
+        },
+        {
+          "event_id": "e04",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 8000,
+          "stop_id": "a",
+          "correct": true
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "rejected",
+            "code": "invalid_payload"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "rejected",
+            "code": "invalid_payload"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 6000,
+            "completed_ms": 8000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "visible",
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": []
+          },
+          {
+            "stop_id": "c",
+            "state": "locked",
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": []
+          }
+        ],
+        "penalties": [],
+        "penalty_seconds": 0,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": false
+      }
+    },
+    {
+      "name": "attempts-exhausted",
+      "note": "max_attempts caps graded attempts; the player then skips.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question",
+              "max_attempts": 2
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": false
+        },
+        {
+          "event_id": "e03",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 30000,
+          "stop_id": "a",
+          "correct": false
+        },
+        {
+          "event_id": "e04",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 40000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e05",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 50000,
+          "stop_id": "a"
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 110000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e08",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 111500
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "rejected",
+            "code": "attempts_exhausted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "skipped",
+            "unlock_method": "geofence",
+            "unlocked_ms": 10000,
+            "attempts": 2,
+            "hints_used": 0,
+            "penalty_seconds": 660,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 100000,
+            "completed_ms": 110000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "wrong_answer",
+            "seconds": 30,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e02"
+          },
+          {
+            "reason": "wrong_answer",
+            "seconds": 30,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e03"
+          },
+          {
+            "reason": "skip",
+            "seconds": 600,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e05"
+          }
+        ],
+        "penalty_seconds": 660,
+        "bonus_seconds": 0,
+        "skips_used": 1,
+        "finished": true,
+        "finished_ms": 111500,
+        "raw_elapsed_seconds": 111,
+        "adjusted_elapsed_seconds": 771
+      }
+    },
+    {
+      "name": "after-finish-and-time-limit",
+      "note": "Nothing counts after the finish, or after the time limit on the device clock.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 600
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 600001,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 599000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e05",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 600000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e06",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 600000
+        },
+        {
+          "event_id": "e07",
+          "type": "hint_used",
+          "user": "u1",
+          "monotonic_ms": 600000,
+          "stop_id": "b",
+          "hint_index": 0
+        },
+        {
+          "event_id": "e08",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 600000
+        },
+        {
+          "event_id": "e09",
+          "type": "movement_warning_ack",
+          "user": "u1",
+          "monotonic_ms": 600000,
+          "activity": "automotive"
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "rejected",
+            "code": "after_finish"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "rejected",
+            "code": "after_finish"
+          },
+          {
+            "event_id": "e08",
+            "result": "rejected",
+            "code": "after_finish"
+          },
+          {
+            "event_id": "e09",
+            "result": "rejected",
+            "code": "after_finish"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 10000,
+            "completed_ms": 20000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 599000,
+            "completed_ms": 600000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [],
+        "penalty_seconds": 0,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 600000,
+        "raw_elapsed_seconds": 600,
+        "adjusted_elapsed_seconds": 600
+      }
+    },
+    {
+      "name": "nonlinear-required-count",
+      "note": "Any order, 2 of 3 required stops, an optional bonus stop; bonus is subtracted.",
+      "map": {
+        "route": {
+          "mode": "nonlinear",
+          "required_stop_count": 2
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "bonus",
+            "location": {
+              "lat": 40.7587,
+              "lng": -73.9787
+            },
+            "challenge": {
+              "type": "question"
+            },
+            "optional": true,
+            "bonus_seconds": 240
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 60000,
+          "stop_id": "c",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7536,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 70000,
+          "stop_id": "c",
+          "correct": true
+        },
+        {
+          "event_id": "e03",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 71000
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 300000,
+          "stop_id": "bonus",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7587,
+            "lng": -73.9787,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e05",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 310000,
+          "stop_id": "bonus",
+          "correct": false
+        },
+        {
+          "event_id": "e06",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 320000,
+          "stop_id": "bonus",
+          "correct": true
+        },
+        {
+          "event_id": "e07",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 321000
+        },
+        {
+          "event_id": "e08",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 500000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e09",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 510000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e10",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 512345
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e09",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e10",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 500000,
+            "completed_ms": 510000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "visible",
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": []
+          },
+          {
+            "stop_id": "c",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 60000,
+            "completed_ms": 70000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "bonus",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 300000,
+            "completed_ms": 320000,
+            "attempts": 2,
+            "hints_used": 0,
+            "penalty_seconds": 30,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "wrong_answer",
+            "seconds": 30,
+            "stop_id": "bonus",
+            "user": "u1",
+            "source_event_id": "e05"
+          }
+        ],
+        "penalty_seconds": 30,
+        "bonus_seconds": 240,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 512345,
+        "raw_elapsed_seconds": 512,
+        "adjusted_elapsed_seconds": 302
+      }
+    },
+    {
+      "name": "nonlinear-pins-and-reveal",
+      "note": "first_stop_id and last_stop_id gate the route; reveal_after hides a stop until its prerequisites are done. A skipped stop counts as done.",
+      "map": {
+        "route": {
+          "mode": "nonlinear",
+          "first_stop_id": "b",
+          "last_stop_id": "z"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            },
+            "reveal_after_stop_ids": [
+              "b"
+            ]
+          },
+          {
+            "id": "z",
+            "location": {
+              "lat": 40.7587,
+              "lng": -73.9787
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 21000,
+          "stop_id": "c",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7536,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 22000,
+          "stop_id": "z",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7587,
+            "lng": -73.9787,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e05",
+          "type": "stop_skipped",
+          "user": "u1",
+          "monotonic_ms": 30000,
+          "stop_id": "b"
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "stop_id": "c",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7536,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 110000,
+          "stop_id": "c",
+          "correct": true
+        },
+        {
+          "event_id": "e08",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 120000,
+          "stop_id": "z",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7587,
+            "lng": -73.9787,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e09",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 200000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e10",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 210000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e11",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 211000
+        },
+        {
+          "event_id": "e12",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 300000,
+          "stop_id": "z",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7587,
+            "lng": -73.9787,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e13",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 310000,
+          "stop_id": "z",
+          "correct": true
+        },
+        {
+          "event_id": "e14",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 310500
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e04",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e09",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e10",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e11",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e12",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e13",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e14",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 200000,
+            "completed_ms": 210000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "skipped",
+            "unlock_method": "geofence",
+            "unlocked_ms": 20000,
+            "attempts": 0,
+            "hints_used": 0,
+            "penalty_seconds": 600,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "c",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 100000,
+            "completed_ms": 110000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "z",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 300000,
+            "completed_ms": 310000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "skip",
+            "seconds": 600,
+            "stop_id": "b",
+            "user": "u1",
+            "source_event_id": "e05"
+          }
+        ],
+        "penalty_seconds": 600,
+        "bonus_seconds": 0,
+        "skips_used": 1,
+        "finished": true,
+        "finished_ms": 310500,
+        "raw_elapsed_seconds": 310,
+        "adjusted_elapsed_seconds": 910
+      }
+    },
+    {
+      "name": "zero-floor",
+      "note": "A bonus larger than the elapsed time floors adjusted time at zero.",
+      "map": {
+        "route": {
+          "mode": "nonlinear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "bonus",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            },
+            "optional": true,
+            "bonus_seconds": 3600
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "bonus",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "bonus",
+          "correct": true
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 110000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e05",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 120000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 100000,
+            "completed_ms": 110000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "bonus",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 10000,
+            "completed_ms": 20000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [],
+        "penalty_seconds": 0,
+        "bonus_seconds": 3600,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 120000,
+        "raw_elapsed_seconds": 120,
+        "adjusted_elapsed_seconds": 0
+      }
+    },
+    {
+      "name": "polygon-and-photo",
+      "note": "Polygon geofence with accuracy slack; a photo challenge needs its media_id.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "plaza",
+            "location": {
+              "lat": 40.7739,
+              "lng": -73.9708
+            },
+            "challenge": {
+              "type": "photo"
+            },
+            "geofence": {
+              "shape": "polygon",
+              "polygon": [
+                {
+                  "lat": 40.7745,
+                  "lng": -73.9716
+                },
+                {
+                  "lat": 40.7745,
+                  "lng": -73.97
+                },
+                {
+                  "lat": 40.7733,
+                  "lng": -73.97
+                },
+                {
+                  "lat": 40.7733,
+                  "lng": -73.9716
+                },
+                {
+                  "lat": 40.7745,
+                  "lng": -73.9716
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "plaza",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.774799,
+            "lng": -73.9708,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 11000,
+          "stop_id": "plaza",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.774619,
+            "lng": -73.9708,
+            "accuracy_m": 40
+          }
+        },
+        {
+          "event_id": "e03",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "plaza",
+          "correct": true
+        },
+        {
+          "event_id": "e04",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 21000,
+          "stop_id": "plaza",
+          "correct": true,
+          "media_id": "m1"
+        },
+        {
+          "event_id": "e05",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 22000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "rejected",
+            "code": "outside_geofence"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "rejected",
+            "code": "invalid_payload"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "plaza",
+            "state": "completed",
+            "unlock_method": "geofence",
+            "unlocked_ms": 11000,
+            "completed_ms": 21000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [],
+        "penalty_seconds": 0,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 22000,
+        "raw_elapsed_seconds": 22,
+        "adjusted_elapsed_seconds": 22
+      }
+    },
+    {
+      "name": "team-any-member",
+      "note": "any_member: one check-in unlocks for the team; anyone answers; a late check-in is harmless.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "any_member"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1",
+        "u2"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u2",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": false
+        },
+        {
+          "event_id": "e03",
+          "type": "challenge_attempt",
+          "user": "u2",
+          "monotonic_ms": 25000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 26000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e05",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u2",
+          "monotonic_ms": 101000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 110000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e08",
+          "type": "race_finished",
+          "user": "u2",
+          "monotonic_ms": 111000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "team_rule",
+            "unlocked_ms": 10000,
+            "completed_ms": 25000,
+            "attempts": 2,
+            "hints_used": 0,
+            "penalty_seconds": 30,
+            "checkin_satisfied_user_ids": [
+              "u2"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "team_rule",
+            "unlocked_ms": 100000,
+            "completed_ms": 110000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1",
+              "u2"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "wrong_answer",
+            "seconds": 30,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e02"
+          }
+        ],
+        "penalty_seconds": 30,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 111000,
+        "raw_elapsed_seconds": 111,
+        "adjusted_elapsed_seconds": 141
+      }
+    },
+    {
+      "name": "team-all-active",
+      "note": "all_active_members: the stop stays visible until everyone has checked in, is nearby, or has gone inactive. The manual penalty is charged once per stop.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200,
+            "manual_checkin_penalty_seconds": 60
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "all_active_members"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "c",
+            "location": {
+              "lat": 40.7536,
+              "lng": -73.9834
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1",
+        "u2",
+        "u3"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 11000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u2",
+          "monotonic_ms": 12000,
+          "stop_id": "a",
+          "method": "manual",
+          "fix": {
+            "lat": 40.754519,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "stop_unlocked",
+          "user": "u3",
+          "monotonic_ms": 13000,
+          "stop_id": "a",
+          "method": "manual",
+          "fix": {
+            "lat": 40.754519,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e05",
+          "type": "challenge_attempt",
+          "user": "u3",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "stop_unlocked",
+          "user": "u2",
+          "monotonic_ms": 101000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          },
+          "nearby_user_ids": [
+            "u3"
+          ]
+        },
+        {
+          "event_id": "e08",
+          "type": "challenge_attempt",
+          "user": "u3",
+          "monotonic_ms": 110000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e09",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 200000,
+          "stop_id": "c",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7536,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e10",
+          "type": "stop_unlocked",
+          "user": "u2",
+          "monotonic_ms": 201000,
+          "stop_id": "c",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7536,
+            "lng": -73.9834,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "type": "refresh",
+          "monotonic_ms": 500000
+        },
+        {
+          "type": "refresh",
+          "monotonic_ms": 900000,
+          "active_user_ids": [
+            "u1",
+            "u2"
+          ]
+        },
+        {
+          "event_id": "e11",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 910000,
+          "stop_id": "c",
+          "correct": true,
+          "active_user_ids": [
+            "u1",
+            "u2"
+          ]
+        },
+        {
+          "event_id": "e12",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 911000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e09",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e10",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e11",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e12",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "manual",
+            "unlocked_ms": 13000,
+            "completed_ms": 20000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 60,
+            "checkin_satisfied_user_ids": [
+              "u1",
+              "u2",
+              "u3"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "proximity",
+            "unlocked_ms": 101000,
+            "completed_ms": 110000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1",
+              "u2"
+            ]
+          },
+          {
+            "stop_id": "c",
+            "state": "completed",
+            "unlock_method": "team_rule",
+            "unlocked_ms": 900000,
+            "completed_ms": 910000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1",
+              "u2"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "manual_checkin",
+            "seconds": 60,
+            "stop_id": "a",
+            "user": "u2",
+            "source_event_id": "e03"
+          }
+        ],
+        "penalty_seconds": 60,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 911000,
+        "raw_elapsed_seconds": 911,
+        "adjusted_elapsed_seconds": 971
+      }
+    },
+    {
+      "name": "team-quorum",
+      "note": "quorum 0.5 of three active racers needs two; of two active racers needs one.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "quorum",
+            "quorum_fraction": 0.5
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question"
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1",
+        "u2",
+        "u3"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 11000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e03",
+          "type": "stop_unlocked",
+          "user": "u3",
+          "monotonic_ms": 12000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e04",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e05",
+          "type": "stop_unlocked",
+          "user": "u2",
+          "monotonic_ms": 100000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          },
+          "active_user_ids": [
+            "u2",
+            "u3"
+          ]
+        },
+        {
+          "event_id": "e06",
+          "type": "challenge_attempt",
+          "user": "u2",
+          "monotonic_ms": 110000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e07",
+          "type": "race_finished",
+          "user": "u3",
+          "monotonic_ms": 111000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "rejected",
+            "code": "stop_locked"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "team_rule",
+            "unlocked_ms": 12000,
+            "completed_ms": 20000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1",
+              "u3"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "team_rule",
+            "unlocked_ms": 100000,
+            "completed_ms": 110000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u2"
+            ]
+          }
+        ],
+        "penalties": [],
+        "penalty_seconds": 0,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 111000,
+        "raw_elapsed_seconds": 111,
+        "adjusted_elapsed_seconds": 111
+      }
+    },
+    {
+      "name": "team-each-member",
+      "note": "challenge_answered_by = each_member: every active racer must pass; attempts are counted per racer; a racer who goes inactive no longer blocks the stop.",
+      "map": {
+        "route": {
+          "mode": "linear"
+        },
+        "rules": {
+          "scoring": {
+            "time_limit_seconds": 7200
+          },
+          "verification": {
+            "geofence_radius_m": 60
+          },
+          "team": {
+            "checkin_rule": "any_member",
+            "challenge_answered_by": "each_member"
+          }
+        },
+        "stops": [
+          {
+            "id": "a",
+            "location": {
+              "lat": 40.75272,
+              "lng": -73.97722
+            },
+            "challenge": {
+              "type": "question",
+              "max_attempts": 2
+            }
+          },
+          {
+            "id": "b",
+            "location": {
+              "lat": 40.7531,
+              "lng": -73.9817
+            },
+            "challenge": {
+              "type": "question"
+            }
+          }
+        ]
+      },
+      "users": [
+        "u1",
+        "u2"
+      ],
+      "events": [
+        {
+          "event_id": "e01",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 10000,
+          "stop_id": "a",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.75272,
+            "lng": -73.97722,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e02",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 20000,
+          "stop_id": "a",
+          "correct": false
+        },
+        {
+          "event_id": "e03",
+          "type": "challenge_attempt",
+          "user": "u2",
+          "monotonic_ms": 21000,
+          "stop_id": "a",
+          "correct": false
+        },
+        {
+          "event_id": "e04",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 22000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e05",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 23000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e06",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 24000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e07",
+          "type": "challenge_attempt",
+          "user": "u2",
+          "monotonic_ms": 25000,
+          "stop_id": "a",
+          "correct": true
+        },
+        {
+          "event_id": "e08",
+          "type": "stop_unlocked",
+          "user": "u1",
+          "monotonic_ms": 100000,
+          "stop_id": "b",
+          "method": "geofence",
+          "fix": {
+            "lat": 40.7531,
+            "lng": -73.9817,
+            "accuracy_m": 10
+          }
+        },
+        {
+          "event_id": "e09",
+          "type": "challenge_attempt",
+          "user": "u1",
+          "monotonic_ms": 110000,
+          "stop_id": "b",
+          "correct": true
+        },
+        {
+          "event_id": "e10",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 111000
+        },
+        {
+          "type": "refresh",
+          "monotonic_ms": 800000,
+          "active_user_ids": [
+            "u1"
+          ]
+        },
+        {
+          "event_id": "e11",
+          "type": "race_finished",
+          "user": "u1",
+          "monotonic_ms": 801000
+        }
+      ],
+      "expected": {
+        "results": [
+          {
+            "event_id": "e01",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e02",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e03",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e04",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e05",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e06",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e07",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e08",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e09",
+            "result": "accepted"
+          },
+          {
+            "event_id": "e10",
+            "result": "rejected",
+            "code": "out_of_order"
+          },
+          {
+            "event_id": "e11",
+            "result": "accepted"
+          }
+        ],
+        "stops": [
+          {
+            "stop_id": "a",
+            "state": "completed",
+            "unlock_method": "team_rule",
+            "unlocked_ms": 10000,
+            "completed_ms": 25000,
+            "attempts": 4,
+            "hints_used": 0,
+            "penalty_seconds": 60,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          },
+          {
+            "stop_id": "b",
+            "state": "completed",
+            "unlock_method": "team_rule",
+            "unlocked_ms": 100000,
+            "completed_ms": 800000,
+            "attempts": 1,
+            "hints_used": 0,
+            "penalty_seconds": 0,
+            "checkin_satisfied_user_ids": [
+              "u1"
+            ]
+          }
+        ],
+        "penalties": [
+          {
+            "reason": "wrong_answer",
+            "seconds": 30,
+            "stop_id": "a",
+            "user": "u1",
+            "source_event_id": "e02"
+          },
+          {
+            "reason": "wrong_answer",
+            "seconds": 30,
+            "stop_id": "a",
+            "user": "u2",
+            "source_event_id": "e03"
+          }
+        ],
+        "penalty_seconds": 60,
+        "bonus_seconds": 0,
+        "skips_used": 0,
+        "finished": true,
+        "finished_ms": 801000,
+        "raw_elapsed_seconds": 801,
+        "adjusted_elapsed_seconds": 861
+      }
+    }
+  ]
+}
