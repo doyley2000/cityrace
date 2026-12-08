@@ -18,6 +18,7 @@ junit4 = "4.13.2"
 room = "2.8.5"
 work = "2.12.0"
 robolectric = "4.18.1"
+okhttp = "5.5.1"
 
 compileSdk = "37"
 # Compose 1.13 needs the 37.1 minor SDK release to compile against.
@@ -48,6 +49,7 @@ robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectr
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
