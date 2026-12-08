@@ -248,3 +248,21 @@ func getRaceResultProblem(ctx context.Context, err error) (gen.GetRaceResultRes,
 	}
 	return nil, false
 }
+
+func createRealtimeTicketProblem(ctx context.Context, err error) (gen.CreateRealtimeTicketRes, bool) {
+	pr := domainProblem(ctx, err)
+	if pr == nil {
+		return nil, false
+	}
+	switch pr.Status {
+	case 401:
+		return (*gen.CreateRealtimeTicketUnauthorized)(pr), true
+	case 403:
+		return (*gen.CreateRealtimeTicketForbidden)(pr), true
+	case 404:
+		return (*gen.CreateRealtimeTicketNotFound)(pr), true
+	case 409:
+		return (*gen.CreateRealtimeTicketConflict)(pr), true
+	}
+	return nil, false
+}

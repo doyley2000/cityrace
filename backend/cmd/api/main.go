@@ -22,6 +22,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/platform/logging"
 	"github.com/doyley2000/cityrace/backend/internal/platform/s3"
 	"github.com/doyley2000/cityrace/backend/internal/races"
+	"github.com/doyley2000/cityrace/backend/internal/realtime"
 	"github.com/doyley2000/cityrace/backend/internal/server"
 	racesync "github.com/doyley2000/cityrace/backend/internal/sync"
 	"github.com/doyley2000/cityrace/backend/internal/teams"
@@ -72,6 +73,7 @@ func run() error {
 	}
 
 	assetSvc := assets.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketAssets))
+	raceSvc, syncSvc := races.NewService(pool), racesync.NewService(pool)
 	handler, err := server.New(server.Deps{
 		Log: log, DB: pool, Version: version,
 		Auth:        authSvc,
@@ -82,9 +84,11 @@ func run() error {
 		Assets:      assetSvc,
 		Bundles:     bundles.NewService(pool, assetSvc.Bucket()),
 		Teams:       teams.NewService(pool),
-		Races:       races.NewService(pool),
-		Sync:        racesync.NewService(pool),
+		Races:       raceSvc,
+		Sync:        syncSvc,
 		Leaderboard: leaderboard.NewService(pool),
+		Realtime:    realtime.NewHub(raceSvc, syncSvc),
+		PublicURL:   cfg.PublicURL,
 	})
 	if err != nil {
 		return err

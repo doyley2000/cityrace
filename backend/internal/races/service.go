@@ -363,6 +363,9 @@ func (s *Service) Start(ctx context.Context, id, user uuid.UUID, fix Fix, key *u
 		if _, err := q.StartRace(ctx, store.StartRaceParams{ID: id, StartedAt: &now, TimeLimitAt: &limit}); err != nil {
 			return err
 		}
+		if err := q.MarkAllSeen(ctx, store.MarkAllSeenParams{RaceID: id, LastSeenAt: &now}); err != nil {
+			return err
+		}
 		// The racers are fixed from here on; sync folds their events into this state.
 		racers, err := q.ListParticipants(ctx, id)
 		if err != nil {

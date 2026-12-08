@@ -334,3 +334,10 @@ func settle(ctx context.Context, tx pgx.Tx, race racestore.Race, eng *engine.Rac
 	}
 	return tq.ResetReady(ctx, *race.TeamID)
 }
+
+// Seen records a live pin (realtime) as presence for team rules: the racer is
+// active and at p, exactly as if a breadcrumb had been synced.
+func (s *Service) Seen(ctx context.Context, raceID, user uuid.UUID, p geo.Point) error {
+	now := s.now().UTC()
+	return store.New(s.pool).SeenAt(ctx, store.SeenAtParams{RaceID: raceID, UserID: user, Lat: p.Lat, Lng: p.Lng, At: &now})
+}

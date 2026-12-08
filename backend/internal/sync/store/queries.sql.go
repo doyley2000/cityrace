@@ -143,6 +143,33 @@ func (q *Queries) SaveState(ctx context.Context, arg SaveStateParams) error {
 	return err
 }
 
+const seenAt = `-- name: SeenAt :exec
+UPDATE race_participants
+SET last_seen_at = $1, last_location_at = $1,
+    last_location = ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326)::geography
+WHERE race_id = $4 AND user_id = $5
+`
+
+type SeenAtParams struct {
+	At     *time.Time
+	Lng    float64
+	Lat    float64
+	RaceID uuid.UUID
+	UserID uuid.UUID
+}
+
+// A live pin: the racer is heard from and located without a sync.
+func (q *Queries) SeenAt(ctx context.Context, arg SeenAtParams) error {
+	_, err := q.db.Exec(ctx, seenAt,
+		arg.At,
+		arg.Lng,
+		arg.Lat,
+		arg.RaceID,
+		arg.UserID,
+	)
+	return err
+}
+
 const setLocation = `-- name: SetLocation :exec
 UPDATE race_participants
 SET last_location = ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, last_location_at = $3

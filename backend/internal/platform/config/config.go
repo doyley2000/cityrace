@@ -14,6 +14,7 @@ import (
 type Config struct {
 	Env             string // local | staging | production
 	Addr            string
+	PublicURL       string // PUBLIC_URL: how clients reach this API (used to build the realtime wss:// URL)
 	DatabaseURL     string
 	LogLevel        string
 	ShutdownTimeout time.Duration
@@ -43,6 +44,7 @@ func Load() (Config, error) {
 	c := Config{
 		Env:             str("APP_ENV", "local"),
 		Addr:            str("API_ADDR", ":8080"),
+		PublicURL:       str("PUBLIC_URL", "http://localhost:8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		LogLevel:        str("LOG_LEVEL", "info"),
 		ShutdownTimeout: dur("SHUTDOWN_TIMEOUT", 15*time.Second),

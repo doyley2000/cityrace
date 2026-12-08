@@ -22,6 +22,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 	"github.com/doyley2000/cityrace/backend/internal/races"
+	"github.com/doyley2000/cityrace/backend/internal/realtime"
 	racesync "github.com/doyley2000/cityrace/backend/internal/sync"
 	"github.com/doyley2000/cityrace/backend/internal/teams"
 )
@@ -49,6 +50,8 @@ type Deps struct {
 	Sync    *racesync.Service // offline outbox ingest (B5)
 
 	Leaderboard *leaderboard.Service // rankings and results (B7)
+	Realtime    *realtime.Hub        // live pins and team notifications (B8); nil disables
+	PublicURL   string               // base URL clients use, for the realtime ticket URL
 }
 
 // maxBodyBytes caps a request body after decompression. The largest request is
@@ -78,6 +81,10 @@ func New(d Deps) (http.Handler, error) {
 	r.Use(httpx.RequestLogger(d.Log))
 	r.Use(httpx.Recoverer(d.Log))
 	r.Use(httpx.Gunzip(maxBodyBytes))
+	if d.Realtime != nil {
+		// The WebSocket upgrade needs the raw connection, so it bypasses the generated router.
+		r.Method(http.MethodGet, "/v1/realtime", d.Realtime)
+	}
 	r.Mount("/", api)
 	return r, nil
 }
