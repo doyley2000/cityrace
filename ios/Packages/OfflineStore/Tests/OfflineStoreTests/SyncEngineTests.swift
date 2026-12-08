@@ -143,6 +143,38 @@ import Testing
         #expect(try await database.pendingBreadcrumbCount(raceID: race) == 0)
     }
 
+    @Test func motionSegmentsAreSentOnceEvenWithNoEventWaiting() async throws {
+        try await database.appendMotion(
+            MotionSegment(tStart: 0, tEnd: 30_000, activity: "walking", confidence: "high"), raceID: race)
+        try await database.appendMotion(
+            MotionSegment(tStart: 30_000, tEnd: 61_500, activity: "running", confidence: "medium"), raceID: race)
+        try await database.appendMotion(
+            MotionSegment(tStart: 5, tEnd: 9, activity: "cycling", confidence: "low"), raceID: UUID())
+
+        let transport = ScriptedTransport(acceptEverything)
+        let summary = try await engine(transport).drain(raceID: race)
+
+        #expect(summary.motion == 2)
+        let requests = await transport.requests
+        #expect(requests.count == 1)
+        #expect(eventIDs(requests[0]).isEmpty)
+        #expect(
+            requests[0]["motion"].items == [
+                .object([
+                    "t_start": .int(0), "t_end": .int(30_000), "activity": .string("walking"),
+                    "confidence": .string("high"),
+                ]),
+                .object([
+                    "t_start": .int(30_000), "t_end": .int(61_500), "activity": .string("running"),
+                    "confidence": .string("medium"),
+                ]),
+            ])
+        #expect(try await database.pendingMotionCount(raceID: race) == 0)
+        // Nothing is left, so nothing is sent again.
+        #expect(try await engine(transport).drain(raceID: race).motion == 0)
+        #expect(await transport.requests.count == 1)
+    }
+
     @Test func backoffDoublesUpToTheCap() {
         let backoff = Backoff(base: 2, cap: 60)
         #expect((1...7).map { backoff.delay(attempt: $0) } == [2, 4, 8, 16, 32, 60, 60])

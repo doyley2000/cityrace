@@ -42,6 +42,11 @@ public final class RaceRunner {
         await teamLink?.setSharing(on)
     }
 
+    /// What Core Motion says the racer is doing (see `MotionActivity`). Ignored when no race is in play.
+    public func onActivity(_ activity: String, confidence: String) async {
+        try? await session?.onActivity(activity, confidence: confidence)
+    }
+
     private var session: RaceSession?
     private var clock: AnchoredClock?
     private var raceID = ""
