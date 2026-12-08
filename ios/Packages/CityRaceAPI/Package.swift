@@ -9,6 +9,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "CityRaceAPI"),
-        .testTarget(name: "CityRaceAPITests", dependencies: ["CityRaceAPI"]),
+        // Fixtures are read from the source tree (see Support.swift), like the shared contract vectors.
+        .testTarget(name: "CityRaceAPITests", dependencies: ["CityRaceAPI"], exclude: ["Fixtures"]),
     ]
 )
