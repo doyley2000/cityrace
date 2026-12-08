@@ -20,9 +20,19 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+
+        // Injected at build time, never committed (CLAUDE.md §9):
+        //   ./gradlew assembleRelease -Pcityrace.apiBaseUrl=https://... -Pcityrace.googleServerClientId=...
+        buildConfigField("String", "API_BASE_URL", quoted(providers.gradleProperty("cityrace.apiBaseUrl").orNull ?: "https://api.cityrace.app"))
+        // The OAuth client id of the backend ("Web application" type), which Google sign-in issues ID tokens for.
+        buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", quoted(providers.gradleProperty("cityrace.googleServerClientId").orNull ?: ""))
     }
 
     buildTypes {
+        debug {
+            // The emulator reaches the developer machine's `make backend-run` at 10.0.2.2.
+            buildConfigField("String", "API_BASE_URL", quoted(providers.gradleProperty("cityrace.apiBaseUrl").orNull ?: "http://10.0.2.2:8080"))
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -36,8 +46,15 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.all { it.useJUnitPlatform() }
     }
 }
+
+fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 dependencies {
     implementation(project(":core:api"))
@@ -56,4 +73,13 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // Google sign-in through Credential Manager.
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
