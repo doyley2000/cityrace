@@ -8431,6 +8431,39 @@ func (s *TeamStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// TooManyRequestsHeaders wraps Problem with response headers.
+type TooManyRequestsHeaders struct {
+	RetryAfter OptInt
+	Response   Problem
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *TooManyRequestsHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *TooManyRequestsHeaders) GetResponse() Problem {
+	return s.Response
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *TooManyRequestsHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *TooManyRequestsHeaders) SetResponse(val Problem) {
+	s.Response = val
+}
+
+func (*TooManyRequestsHeaders) createRealtimeTicketRes() {}
+func (*TooManyRequestsHeaders) refreshTokensRes()        {}
+func (*TooManyRequestsHeaders) signInDevRes()            {}
+func (*TooManyRequestsHeaders) signInWithAppleRes()      {}
+func (*TooManyRequestsHeaders) signInWithGoogleRes()     {}
+func (*TooManyRequestsHeaders) syncRaceRes()             {}
+
 type UUID uuid.UUID
 
 type UpdateMeReq struct {

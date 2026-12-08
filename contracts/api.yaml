@@ -103,6 +103,7 @@ paths:
         "200": { $ref: "#/components/responses/AuthTokens" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /v1/auth/google:
     post:
@@ -125,6 +126,7 @@ paths:
         "200": { $ref: "#/components/responses/AuthTokens" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /v1/auth/dev:
     post:
@@ -151,6 +153,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/AuthTokens" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /v1/auth/refresh:
     post:
@@ -171,6 +174,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/AuthTokens" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /v1/auth/logout:
     post:
@@ -932,6 +936,7 @@ paths:
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "200":
           description: Batch processed
           content:
@@ -1042,6 +1047,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "201":
           description: Ticket
           content:
@@ -1137,6 +1143,18 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
     Unauthorized:
       description: Missing/invalid/expired credentials
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooManyRequests:
+      description: |
+        Too many requests from this account or network address. Sign-in, token refresh, sync and realtime
+        tickets are rate-limited (CLAUDE.md §9). Wait `Retry-After` seconds and send the same request again:
+        sync is idempotent by `event_id`, so nothing is lost.
+      headers:
+        Retry-After:
+          description: Seconds to wait before trying again.
+          schema: { type: integer, minimum: 1 }
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
