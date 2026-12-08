@@ -21,6 +21,7 @@ func (a *authHarness) setClock(rfc3339 string) {
 	a.races.SetClock(func() time.Time { return at })
 	a.sync.SetClock(func() time.Time { return at })
 	a.boards.SetClock(func() time.Time { return at })
+	a.media.SetClock(func() time.Time { return at })
 }
 
 // me returns the caller's user id.
@@ -93,7 +94,11 @@ func TestTeamLobby(t *testing.T) {
 
 	// Ready needs the right bundle hash.
 	sha := a.bundleSHA(bob)
-	if code, p := a.do("PUT", path+"/ready", bob, `{"ready":true,"bundle_sha256":"`+sha[:63]+`0"}`); code != 409 || p["code"] != "bundle_mismatch" {
+	other := sha[:63] + "0" // a different hash, whatever the real one ends in
+	if sha[63] == '0' {
+		other = sha[:63] + "1"
+	}
+	if code, p := a.do("PUT", path+"/ready", bob, `{"ready":true,"bundle_sha256":"`+other+`"}`); code != 409 || p["code"] != "bundle_mismatch" {
 		t.Errorf("wrong bundle: %d %v", code, p)
 	}
 	if code, r := a.do("PUT", path+"/ready", bob, `{"ready":true,"bundle_sha256":"`+sha+`"}`); code != 200 || r["members"].([]any)[1].(map[string]any)["ready"] != true {

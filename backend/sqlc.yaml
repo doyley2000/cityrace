@@ -84,3 +84,11 @@ sql:
         <<: *go
         out: internal/leaderboard/store
         overrides: *overrides
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/media/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/media/store
+        overrides: *overrides

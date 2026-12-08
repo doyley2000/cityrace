@@ -199,11 +199,31 @@ func (h *Hub) Changed(before races.Race, after races.Race) {
 			rule.QuorumFraction = *doc.Rules.Team.Quorum
 		}
 	}
-	h.Publish(after.ID, Diff(before.Progress, before.Status, view(after), rule, h.now())...)
+	msgs := Diff(before.Progress, before.Status, view(after), rule, h.now())
+	known := map[uuid.UUID]bool{}
+	for _, v := range before.Violations {
+		known[v.ID] = true
+	}
+	for _, v := range after.Violations {
+		if known[v.ID] {
+			continue
+		}
+		at := h.now()
+		if after.StartedAt != nil {
+			at = after.StartedAt.Add(time.Duration(v.StartedMs) * time.Millisecond)
+		}
+		msgs = append(msgs, Message{TypeMovementNotice, map[string]any{
+			"user_id": v.UserID, "activity": v.Activity, "action": v.Action, "penalty_seconds": v.PenaltySeconds, "occurred_at": stamp(at),
+		}})
+	}
+	if before.Disqualified != after.Disqualified && before.Status == after.Status {
+		msgs = append(msgs, stateMessage(view(after))) // eligibility changed
+	}
+	h.Publish(after.ID, msgs...)
 }
 
 func view(r races.Race) RaceView {
-	return RaceView{RaceID: r.ID, Status: r.Status, Eligible: r.Status == "lobby" || r.Status == "in_progress" || r.Status == "finished",
+	return RaceView{RaceID: r.ID, Status: r.Status, Eligible: r.Eligible(),
 		StartedAt: r.StartedAt, FinishedAt: r.FinishedAt, Progress: r.Progress}
 }
 

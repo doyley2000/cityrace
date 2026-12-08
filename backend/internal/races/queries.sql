@@ -35,3 +35,7 @@ UPDATE races SET state = $2 WHERE id = $1;
 -- name: MarkAllSeen :exec
 -- Everyone is present at the start; from here presence comes from sync and pins.
 UPDATE race_participants SET last_seen_at = $2 WHERE race_id = $1;
+
+-- name: ListViolations :many
+SELECT id, user_id, activity, action, started_ms, duration_seconds, penalty_seconds
+FROM race_violations WHERE race_id = $1 ORDER BY started_ms, id;

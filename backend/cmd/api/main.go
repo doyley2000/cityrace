@@ -17,6 +17,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/leaderboard"
 	"github.com/doyley2000/cityrace/backend/internal/mapdef"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
+	"github.com/doyley2000/cityrace/backend/internal/media"
 	"github.com/doyley2000/cityrace/backend/internal/platform/config"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db"
 	"github.com/doyley2000/cityrace/backend/internal/platform/logging"
@@ -87,6 +88,7 @@ func run() error {
 		Races:       raceSvc,
 		Sync:        syncSvc,
 		Leaderboard: leaderboard.NewService(pool),
+		Media:       media.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketMedia), raceSvc),
 		Realtime:    realtime.NewHub(raceSvc, syncSvc),
 		PublicURL:   cfg.PublicURL,
 	})

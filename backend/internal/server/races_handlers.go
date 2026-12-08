@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/doyley2000/cityrace/backend/internal/api/gen"
+	"github.com/doyley2000/cityrace/backend/internal/engine"
 	"github.com/doyley2000/cityrace/backend/internal/geo"
 	"github.com/doyley2000/cityrace/backend/internal/races"
 )
@@ -17,7 +18,7 @@ import (
 func raceOut(r races.Race) *gen.Race {
 	out := &gen.Race{
 		ID: gen.UUID(r.ID), MapID: gen.Slug(r.MapID), MapVersion: int(r.MapVersion), MapTitle: gen.NewOptString(r.MapTitle),
-		Status: gen.RaceStatus(r.Status), LeaderboardEligible: r.Status == "lobby" || r.Status == "in_progress" || r.Status == "finished",
+		Status: gen.RaceStatus(r.Status), LeaderboardEligible: r.Eligible(),
 		ParticipantUserIds: make([]gen.UUID, len(r.Participants)),
 	}
 	for i, p := range r.Participants {
@@ -35,6 +36,9 @@ func raceOut(r races.Race) *gen.Race {
 		return gen.NewOptDateTime(t.UTC())
 	}
 	out.StartedAt, out.FinishedAt, out.TimeLimitAt = optTime(r.StartedAt), optTime(r.FinishedAt), optTime(r.TimeLimitAt)
+	if r.Disqualified {
+		out.IneligibleReason = gen.NewOptRaceIneligibleReason(gen.RaceIneligibleReasonMovementDisqualified)
+	}
 	switch r.Status {
 	case "abandoned":
 		out.IneligibleReason = gen.NewOptRaceIneligibleReason(gen.RaceIneligibleReasonAbandoned)
@@ -74,12 +78,12 @@ func raceOut(r races.Race) *gen.Race {
 		}
 		out.Stops = append(out.Stops, sp)
 	}
-	for i, pen := range p.Penalties {
+	for _, pen := range p.Penalties {
 		gp := gen.Penalty{
-			// Stable across reads: derived from the race and the penalty's position.
-			ID:     gen.UUID(uuid.NewSHA1(r.ID, fmt.Appendf(nil, "penalty-%d", i))),
-			Reason: gen.PenaltyReason(pen.Reason), Seconds: pen.Seconds, StopID: gen.NewOptSlug(gen.Slug(pen.StopID)),
-			AppliedAt: at(pen.AtMs),
+			ID: gen.UUID(penaltyID(r.ID, pen)), Reason: gen.PenaltyReason(pen.Reason), Seconds: pen.Seconds, AppliedAt: at(pen.AtMs),
+		}
+		if pen.StopID != "" {
+			gp.StopID = gen.NewOptSlug(gen.Slug(pen.StopID))
 		}
 		if id, err := uuid.Parse(pen.User); err == nil {
 			gp.UserID = gen.NewOptUUID(gen.UUID(id))
@@ -88,6 +92,18 @@ func raceOut(r races.Race) *gen.Race {
 			gp.SourceEventID = gen.NewOptUUID(gen.UUID(id))
 		}
 		out.Penalties = append(out.Penalties, gp)
+	}
+	for _, v := range r.Violations {
+		gv := gen.Violation{
+			ID: gen.UUID(v.ID), UserID: gen.UUID(v.UserID), Activity: gen.Activity(v.Activity), Action: gen.ViolationAction(v.Action),
+			StartedAt: at(v.StartedMs), DurationSeconds: gen.NewOptInt(int(v.DurationSeconds)),
+		}
+		if v.PenaltySeconds > 0 {
+			gv.PenaltyID = gen.NewOptUUID(gen.UUID(penaltyID(r.ID, engine.Penalty{
+				Reason: engine.MovementViolation, User: v.UserID.String(), AtMs: v.StartedMs,
+			})))
+		}
+		out.Violations = append(out.Violations, gv)
 	}
 	return out
 }
@@ -148,4 +164,9 @@ func (h *Handler) announce(before, after races.Race) {
 	if h.deps.Realtime != nil {
 		h.deps.Realtime.Changed(before, after)
 	}
+}
+
+// penaltyID is stable across reads: it is derived from what the penalty is for.
+func penaltyID(race uuid.UUID, p engine.Penalty) uuid.UUID {
+	return uuid.NewSHA1(race, fmt.Appendf(nil, "penalty/%s/%s/%s/%s/%d", p.Reason, p.User, p.StopID, p.SourceEventID, p.AtMs))
 }

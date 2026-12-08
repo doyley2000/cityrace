@@ -182,3 +182,19 @@ func TestSplits(t *testing.T) {
 		t.Errorf("empty race: %v", got)
 	}
 }
+
+func TestSetMovementPenalties(t *testing.T) {
+	st := State{Penalties: []Penalty{{Reason: "hint", Seconds: 60, User: "u1", StopID: "a"}, {Reason: MovementViolation, Seconds: 120, User: "u2"}}}
+	st.SetMovementPenalties("u1", []Penalty{{Seconds: 120, AtMs: 5}, {Seconds: 0}, {Seconds: 30, AtMs: 9}})
+	if len(st.Penalties) != 4 || st.PenaltySeconds() != 330 || st.Penalties[2].Reason != MovementViolation || st.Penalties[2].User != "u1" {
+		t.Fatalf("after first set: %+v", st.Penalties)
+	}
+	st.SetMovementPenalties("u1", []Penalty{{Seconds: 120, AtMs: 5}})
+	if len(st.Penalties) != 3 || st.PenaltySeconds() != 300 {
+		t.Errorf("after replace: %+v", st.Penalties)
+	}
+	st.SetMovementPenalties("u1", nil)
+	if len(st.Penalties) != 2 || st.PenaltySeconds() != 180 {
+		t.Errorf("after clear: %+v", st.Penalties)
+	}
+}

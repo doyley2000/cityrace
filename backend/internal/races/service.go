@@ -39,6 +39,13 @@ type Race struct {
 	// Progress is the engine state: as folded by sync once started, and a
 	// fresh race over the map while still in the lobby.
 	Progress engine.State
+	// Violations are the movement rules that fired (from synced telemetry).
+	Violations []store.ListViolationsRow
+}
+
+// Eligible reports whether the race can (still) be ranked.
+func (r Race) Eligible() bool {
+	return !r.Disqualified && (r.Status == "lobby" || r.Status == "in_progress" || r.Status == "finished")
 }
 
 type Service struct {
@@ -207,6 +214,9 @@ func load(ctx context.Context, db store.DBTX, r store.Race) (Race, error) {
 		return out, err
 	}
 	out.Progress = eng.State
+	if out.Violations, err = q.ListViolations(ctx, r.ID); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
