@@ -1,5 +1,6 @@
 import CityRaceAPI
 import Foundation
+import OfflineStore
 import RaceEngine
 import Testing
 
@@ -46,4 +47,31 @@ import Testing
     #expect(pins.map(\.faded) == [false, true, true, true])
     #expect(pins[0].lat == 40.7531)
     #expect(pins[0].lng == -73.9817)
+}
+
+@Test func aRouteThatRevealsItselfShowsTheStopsToComeAndASecretOneDoesNot() async throws {
+    // The seed route is secret: "next_only".
+    let harness = try RaceHarness()
+    let closed = try await harness.open()
+    let secret = await closed.display
+    #expect(secret.stops.map(\.hidden) == [false, true, true, true])
+    #expect(secret.pins.count == 1)
+
+    // The same map with the schema's default, "reveal: all".
+    let seed = try #require(String(data: try Contracts.seedBundle(), encoding: .utf8))
+    #expect(seed.contains("\"reveal\": \"next_only\""))
+    let document = Data(seed.replacingOccurrences(of: "\"reveal\": \"next_only\"", with: "\"reveal\": \"all\"").utf8)
+    let session = try await RaceSession(
+        raceID: UUID(), me: "me", users: ["me"], document: document, database: try OfflineDatabase.inMemory(),
+        clock: { 0 })
+    let revealed = await session.display
+    #expect(revealed.stops.allSatisfy { !$0.hidden })
+    #expect(revealed.pins.map(\.state) == [.visible, .locked, .locked, .locked])
+    #expect(revealed.pins.last?.title == "Angel of the Waters")
+    // Showing a stop does not open it: only the first can be played.
+    #expect(revealed.current?.id == "grand-central-clock")
+
+    // No route section at all means the defaults: linear, everything shown.
+    #expect(try RaceContent.parse(Data(#"{"stops": []}"#.utf8)).showsUpcoming)
+    #expect(try !RaceContent.parse(Data(#"{"route": {"mode": "nonlinear"}, "stops": []}"#.utf8)).showsUpcoming)
 }

@@ -497,7 +497,7 @@ public actor RaceSession {
             stops: state.stops.map {
                 StopLine(
                     id: $0.stopID, title: content.stop($0.stopID)?.title ?? $0.stopID, state: $0.state,
-                    penaltySeconds: $0.penaltySeconds)
+                    penaltySeconds: $0.penaltySeconds, hidden: $0.state == .locked && !content.showsUpcoming)
             })
         next.current = over(now) ? nil : current().flatMap { currentStop($0, now) }
         next.pins = pins(current: next.current?.id)
@@ -532,7 +532,9 @@ public actor RaceSession {
     private func pins(current: String?) -> [StopPin] {
         let defaultRadius = race.definition.rules.verification.geofenceRadiusM ?? Self.defaultRadius
         return race.state.stops.compactMap { progress in
-            guard progress.state != .locked, let stop = definition(progress.stopID) else { return nil }
+            guard progress.state != .locked || content.showsUpcoming, let stop = definition(progress.stopID) else {
+                return nil
+            }
             return StopPin(
                 id: progress.stopID,
                 title: content.stop(progress.stopID)?.title ?? progress.stopID,
