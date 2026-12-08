@@ -2,7 +2,7 @@
     import CryptoKit
 
     /// SHA-256 of `bytes` as lowercase hex.
-    func sha256Hex(_ bytes: [UInt8]) -> String {
+    public func sha256Hex(_ bytes: [UInt8]) -> String {
         SHA256.hash(data: bytes).map { hexByte($0) }.joined()
     }
 #else
@@ -11,7 +11,7 @@
     /// CryptoKit does the hashing on Apple platforms. This plain FIPS 180-4 implementation exists
     /// only so the package builds and runs its vectors on Linux without a dependency; it never
     /// ships in the app.
-    func sha256Hex(_ bytes: [UInt8]) -> String {
+    public func sha256Hex(_ bytes: [UInt8]) -> String {
         var state: [UInt32] = [
             0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372, 0xa54f_f53a, 0x510e_527f, 0x9b05_688c, 0x1f83_d9ab, 0x5be0_cd19,
         ]
