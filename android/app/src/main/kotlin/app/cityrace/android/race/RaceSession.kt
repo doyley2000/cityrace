@@ -92,6 +92,10 @@ class RaceSession private constructor(
     private var finishRetries = 0
     private val motion = MotionTracker()
 
+    // Stops seen completed so far; null until the first look, so a race picked up again shows no old reward.
+    private var completed: Set<String>? = null
+    private var reward: Reward? = null
+
     /** Milliseconds since the start, for the clock on screen. */
     fun elapsedMs(): Long = race.state.finishedMs ?: clock.nowMs()
 
@@ -183,6 +187,7 @@ class RaceSession private constructor(
         if (rejection == null) {
             insideSince.remove(stopId)
             selected = stopId
+            reward = null // the next stop's story takes the place of the last one's
             message =
                 if (progress(stopId)?.state ==
                     StopState.UNLOCKED
@@ -196,6 +201,12 @@ class RaceSession private constructor(
     }
 
     // ---- actions
+
+    /** The racer has read what the completed stop gave them. */
+    suspend fun dismissReward() = lock.withLock {
+        reward = null
+        publish()
+    }
 
     /** Looks at another open stop (non-linear routes). */
     suspend fun select(stopId: String) = lock.withLock {
@@ -402,6 +413,14 @@ class RaceSession private constructor(
         val scoring = def.rules.scoring
         val canSkip = (scoring.allowSkip ?: true) && state.skips < (scoring.maxSkips ?: 1)
         val current = if (over(clock.nowMs())) null else current()?.let(::currentStop)
+        val done = state.stops.filter { it.state == StopState.COMPLETED }.map { it.stopId }
+        // The newest completion with something to read replaces what was showing.
+        completed?.let { before ->
+            done.lastOrNull { it !in before && content.stop(it)?.completion?.isNotEmpty() == true }?.let { id ->
+                content.stop(id)?.let { reward = Reward(id, it.title, it.completion) }
+            }
+        }
+        completed = done.toSet()
         mutable.value =
             RaceView(
                 title = content.title,
@@ -426,7 +445,8 @@ class RaceSession private constructor(
                 message = message,
                 pins = pins(current?.id),
                 position = last,
-                recordsMotion = content.recordMotion
+                recordsMotion = content.recordMotion,
+                reward = reward
             )
     }
 
@@ -491,7 +511,7 @@ class RaceSession private constructor(
                     available = forNavigation || unlocked
                 )
             },
-            completion = words?.completion.orEmpty()
+            arrival = if (unlocked) words?.arrival.orEmpty() else emptyList()
         )
     }
 

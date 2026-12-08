@@ -30,8 +30,13 @@ data class RaceView(
     /** Where the racer was last seen, for the map. */
     val position: Position? = null,
     /** The map asks for the phone's motion activity, for its movement rules. */
-    val recordsMotion: Boolean = false
+    val recordsMotion: Boolean = false,
+    /** What the stop just completed gives the racer to read, until they put it away. */
+    val reward: Reward? = null
 )
+
+/** The completion cards of a stop the racer has just completed. */
+data class Reward(val stopId: String, val title: String, val cards: List<StoryCard>)
 
 data class StopLine(val id: String, val title: String, val state: StopState, val penaltySeconds: Int)
 
@@ -50,8 +55,8 @@ data class CurrentStop(
     val manualCheckinPenaltySeconds: Int?,
     val challenge: ChallengeView?,
     val hints: List<HintView>,
-    /** What the racer reads after completing it. */
-    val completion: List<String>
+    /** The stop's story, shown once the racer is there. */
+    val arrival: List<StoryCard> = emptyList()
 )
 
 data class ChallengeView(

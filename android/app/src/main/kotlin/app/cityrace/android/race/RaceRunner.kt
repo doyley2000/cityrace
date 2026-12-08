@@ -47,6 +47,7 @@ class RaceRunner(
 
     @Volatile
     private var session: RaceSession? = null
+    private var map: Pair<String, Int>? = null
 
     /** Milliseconds on the race clock, for the timer on screen. */
     fun elapsedMs(): Long = session?.elapsedMs() ?: 0
@@ -86,6 +87,7 @@ class RaceRunner(
                 return false
             }
         session = opened
+        map = race.mapId to race.mapVersion
         try {
             coroutineScope {
                 launch { opened.state.collect { mutable.value = it } }
@@ -109,6 +111,7 @@ class RaceRunner(
             }
         } finally {
             session = null
+            map = null
             mutable.value = null
         }
     }
@@ -116,6 +119,14 @@ class RaceRunner(
     suspend fun select(stopId: String) {
         session?.select(stopId)
     }
+
+    /** The racer has read what the completed stop gave them. */
+    suspend fun dismissReward() {
+        session?.dismissReward()
+    }
+
+    /** The file of a picture or an audio of the map in play, or null when it is not on this device. */
+    suspend fun assetFile(assetId: String): File? = map?.let { (mapId, version) -> bundles.assetFile(mapId, version, assetId) }
 
     suspend fun checkInManually() = act { it.checkInManually() }
 
