@@ -269,7 +269,10 @@ public final class AppModel {
             mapVersion: race.mapVersion,
             mapTitle: race.mapTitle ?? lobby.mapTitle,
             startedAt: race.startedAt,
-            users: users
+            users: users,
+            names: Dictionary(
+                (lobby.team?.members ?? []).map { ($0.userID, $0.displayName) }, uniquingKeysWith: { first, _ in first }
+            )
         )
         activeRace.save(racing)
         state.screen = .racing(racing)

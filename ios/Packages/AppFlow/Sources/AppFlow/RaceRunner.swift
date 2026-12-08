@@ -32,6 +32,10 @@ public final class RaceRunner {
     private let photos: PhotoUploads
     private let monotonicMs: @Sendable () -> Int64
     private let wallClock: @Sendable () -> Date
+    private let teamLink: TeamLink?
+
+    /// Where the teammates are, while a team race is on screen. Empty for a solo race.
+    public var team: TeamDisplay { teamLink?.display ?? TeamDisplay() }
 
     private var session: RaceSession?
     private var clock: AnchoredClock?
@@ -44,7 +48,8 @@ public final class RaceRunner {
         sync: SyncEngine,
         photos: PhotoUploads,
         monotonicMs: @escaping @Sendable () -> Int64,
-        wallClock: @escaping @Sendable () -> Date = { Date() }
+        wallClock: @escaping @Sendable () -> Date = { Date() },
+        teamLink: TeamLink? = nil
     ) {
         self.client = client
         self.bundles = bundles
@@ -53,6 +58,7 @@ public final class RaceRunner {
         self.photos = photos
         self.monotonicMs = monotonicMs
         self.wallClock = wallClock
+        self.teamLink = teamLink
     }
 
     /// Milliseconds on the race clock, for the timer on screen.
@@ -92,6 +98,7 @@ public final class RaceRunner {
         }
         // Teammates' progress and a race ended by the server arrive by asking.
         let every: Duration = race.users.count > 1 ? .seconds(10) : .seconds(30)
+        let changed: @MainActor @Sendable () async -> Void = { [weak self] in await self?.syncNow() }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { [weak self] in
                 for await position in positions {
@@ -104,12 +111,19 @@ public final class RaceRunner {
                     try? await Task.sleep(for: every)
                 }
             }
+            // The socket only carries pins and "something changed": every fact still comes from sync.
+            if let link = self.teamLink, race.users.count > 1 {
+                group.addTask {
+                    await link.run(raceID: race.raceID, me: me, names: race.names, onRaceChanged: changed)
+                }
+            }
             await group.waitForAll()
         }
         return true
     }
 
     private func moved(_ position: Position, in opened: RaceSession) async {
+        teamLink?.onPosition(position)
         let shown = try? await opened.onPosition(position)
         show(shown, from: opened)
     }

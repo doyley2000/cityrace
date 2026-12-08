@@ -58,7 +58,8 @@ struct AppEnvironment {
                 client: client,
                 transport: transport
             ),
-            monotonicMs: { Monotonic.ms() }
+            monotonicMs: { Monotonic.ms() },
+            teamLink: TeamLink(client: client, connector: URLSessionRealtimeConnector(), device: { device })
         )
     }
 

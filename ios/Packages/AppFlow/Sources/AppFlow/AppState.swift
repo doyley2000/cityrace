@@ -88,6 +88,8 @@ public struct Racing: Sendable, Equatable, Codable {
     public var startedAt: Date?
     /// Everyone racing: this player alone, or the whole team.
     public var users: [String]
+    /// The racers' display names by user id, for the team's live pins.
+    public var names: [String: String]
 
     public init(
         raceID: String,
@@ -95,7 +97,8 @@ public struct Racing: Sendable, Equatable, Codable {
         mapVersion: Int,
         mapTitle: String,
         startedAt: Date?,
-        users: [String] = []
+        users: [String] = [],
+        names: [String: String] = [:]
     ) {
         self.raceID = raceID
         self.mapID = mapID
@@ -103,6 +106,7 @@ public struct Racing: Sendable, Equatable, Codable {
         self.mapTitle = mapTitle
         self.startedAt = startedAt
         self.users = users
+        self.names = names
     }
 }
 

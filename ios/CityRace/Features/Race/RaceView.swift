@@ -93,6 +93,8 @@ struct RaceView: View {
             Text("Waiting for the next stop to open.")
         }
 
+        TeamSection(team: runner.team)
+
         Text("Route")
             .font(.headline)
             .padding(.top, 8)

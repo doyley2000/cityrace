@@ -31,8 +31,9 @@ swift test --package-path ios/Packages/RaceEngine
 ```
 
 `make ios-test` runs every package's tests and builds the app for the simulator (macOS only).
-The packages have no Apple-only code yet, so their tests also run on Linux (`OfflineStore` needs
-the SQLite headers there, `apt-get install libsqlite3-dev`):
+Apart from the socket over `URLSession` in `CityRaceAPI`, the packages have no Apple-only code, so
+their tests also run on Linux (`OfflineStore` needs the SQLite headers there,
+`apt-get install libsqlite3-dev`):
 
 ```bash
 docker run --rm -v "$PWD":/repo -w /repo swift:6.1 swift test --package-path ios/Packages/RaceEngine --scratch-path /tmp/build
