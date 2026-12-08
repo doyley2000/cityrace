@@ -16,6 +16,8 @@ kill_timeout = 20
   # How the apps reach this API; the realtime wss:// URL is derived from it.
   # Change it when a custom domain is attached.
   PUBLIC_URL = "https://cityrace-api.fly.dev"
+  # The Fly proxy puts the client address here; rate limits count by it.
+  CLIENT_IP_HEADER = "Fly-Client-IP"
   JWT_ISSUER = "cityrace"
   JWT_PRIVATE_KEY_FILE = "/secrets/jwt_ed25519.pem"
   # Comma-separated audiences accepted on Apple / Google ID tokens.

@@ -37,7 +37,14 @@ WebSockets reconnect and reload state. Running more than one Machine needs the h
 moved to Postgres `LISTEN/NOTIFY` or Redis first.
 
 Telemetry past `rules.telemetry.retain_days` is deleted by the API itself, at start and
-every six hours, so there is no separate job to deploy.
+every six hours, so there is no separate job to deploy. The same pass removes the
+breadcrumbs, motion segments and race photos of deleted accounts.
+
+Rate limits on sign-in, token refresh, sync and realtime tickets (CLAUDE.md §9) are
+counted in the API's memory too, per account and per client address
+(`server.DefaultRateLimits`). The address comes from the header named in
+`CLIENT_IP_HEADER`, which the configs set to Fly's `Fly-Client-IP`; change it if another
+proxy is put in front. A restart empties the counters.
 
 ## One-time setup
 
@@ -148,7 +155,4 @@ previous image keeps working against the newer schema.
 
 * A custom domain. When there is one: `fly certs add api.<domain> --app cityrace-api`,
   then change `PUBLIC_URL` and the origins in `r2-cors.assets.json`.
-* Rate limiting of auth, sync and ticket endpoints (CLAUDE.md §9) is not implemented in
-  the API yet and Fly does not add it.
 * Database backups beyond Fly Managed Postgres defaults, alerting and an uptime check.
-* Deleting a player's race photos from R2 when their account is deleted.
