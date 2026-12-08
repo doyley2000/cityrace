@@ -108,6 +108,7 @@ class TeamLinkTest {
         }
 
     private var ids = 0
+    private val choice = MemorySharingChoice()
     private val link =
         TeamLink(
             api = api,
@@ -120,7 +121,8 @@ class TeamLinkTest {
                 pauses += ms
                 delay(ms / 1000 + 1)
             },
-            jitterMs = { 0 }
+            jitterMs = { 0 },
+            choice = choice
         )
 
     private suspend fun until(what: String, condition: () -> Boolean) = try {
@@ -199,6 +201,50 @@ class TeamLinkTest {
         link.onPosition(Position(40.7531, -73.9817, 8.0, start.plusSeconds(60)))
         until("the new position is sent") { server.types().count { it == "pin.update" } == 2 }
         job.cancelAndJoin()
+    }
+
+    @Test
+    fun `the racer can stop sharing, and the choice outlives a reconnect and a restart`() = runBlocking(Dispatchers.Default) {
+        link.onPosition(Position(40.75272, -73.97722, 8.0, start))
+        val job = connect()
+        val first = socket(1)
+        first.welcome()
+        until("the first pin is sent") { "pin.update" in first.types() }
+        // On every connection the server is told where the switch stands.
+        assertTrue(first.sent.any { "\"type\":\"pin.pause\"" in it && "\"payload\":{\"paused\":false}" in it })
+        assertTrue(link.state.value.sharing)
+
+        link.setSharing(false)
+        assertFalse(link.state.value.sharing)
+        until("the pause is sent") { first.sent.any { "\"payload\":{\"paused\":true}" in it } }
+        val pinsBefore = first.types().count { it == "pin.update" }
+        link.onPosition(Position(40.7531, -73.9817, 8.0, start.plusSeconds(60)))
+        until("a few intervals have passed") { pauses.count { it == 5_000L } >= pinsBefore + 4 }
+        assertEquals(pinsBefore, first.types().count { it == "pin.update" })
+
+        // A new connection is told again, and still shares nothing.
+        first.drop()
+        val second = socket(2)
+        second.welcome()
+        until("the pause is repeated") { second.sent.any { "\"payload\":{\"paused\":true}" in it } }
+        val quiet = pauses.count { it == 5_000L }
+        until("a few more intervals have passed") { pauses.count { it == 5_000L } >= quiet + 4 }
+        assertFalse("pin.update" in second.types())
+
+        // Switched back on, the position goes out again although the racer has not moved since.
+        link.setSharing(true)
+        until("sharing resumes") { "pin.update" in second.types() }
+        assertTrue(second.sent.last { "pin.pause" in it }.contains("\"paused\":false"))
+        job.cancelAndJoin()
+
+        // The app restarts in the same race: the switch is where the racer left it.
+        link.setSharing(false) // no race is running: nothing happens, nothing is remembered
+        assertFalse(choice.paused("race-1"))
+        choice.set("race-1", true)
+        val again = connect()
+        until("the team is shown") { link.state.value.teammates.isNotEmpty() }
+        assertFalse(link.state.value.sharing)
+        again.cancelAndJoin()
     }
 
     @Test

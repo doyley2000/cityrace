@@ -93,6 +93,8 @@ class AppViewModel @Inject constructor(
 
     fun skipStop() = launchRace { runner.skip() }
 
+    fun setSharing(on: Boolean) = launchRace { runner.setSharing(on) }
+
     /** Where the camera should write the photo for the stop in play, with the id that names it. */
     fun newPhoto(): Pair<String, File>? = runner.newPhoto()
 

@@ -40,8 +40,30 @@ data class TeamView(
     val connected: Boolean = false,
     val teammates: List<Teammate> = emptyList(),
     /** Movement rules that fired during this race, newest last. */
-    val notices: List<String> = emptyList()
+    val notices: List<String> = emptyList(),
+    /** This racer lets the team see where they are. Their own switch. */
+    val sharing: Boolean = true
 )
+
+/**
+ * Remembers that the racer stopped sharing their position in a race, so that restarting the app
+ * does not quietly share it again.
+ */
+interface SharingChoice {
+    suspend fun paused(raceId: String): Boolean
+
+    suspend fun set(raceId: String, paused: Boolean)
+}
+
+class MemorySharingChoice : SharingChoice {
+    private val paused = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    override suspend fun paused(raceId: String): Boolean = raceId in paused
+
+    override suspend fun set(raceId: String, paused: Boolean) {
+        if (paused) this.paused.add(raceId) else this.paused.remove(raceId)
+    }
+}
 
 /**
  * Live pins between teammates over the socket of `contracts/realtime.json`. Best-effort by design
@@ -55,7 +77,8 @@ class TeamLink(
     private val now: () -> Instant = Instant::now,
     private val newId: () -> String = RaceSession::uuid7,
     private val pause: suspend (Long) -> Unit = { delay(it) },
-    private val jitterMs: () -> Long = { Random.nextLong(MAX_JITTER_MS) }
+    private val jitterMs: () -> Long = { Random.nextLong(MAX_JITTER_MS) },
+    private val choice: SharingChoice = MemorySharingChoice()
 ) {
     private val mutable = MutableStateFlow(TeamView())
     val state: StateFlow<TeamView> = mutable
@@ -65,6 +88,35 @@ class TeamLink(
 
     @Volatile
     private var lastSeq: Long? = null
+
+    /** The race being served, and its socket once the server has welcomed us. */
+    @Volatile
+    private var race: String? = null
+
+    @Volatile
+    private var live: RealtimeSocket? = null
+
+    @Volatile
+    private var paused = false
+
+    /** The last position the team was sent. */
+    @Volatile
+    private var shared: Position? = null
+
+    /**
+     * The racer's switch: let the team see where they are, or not. Off, no position leaves this
+     * phone for the team and the server forgets the last one. The race itself is not affected:
+     * check-ins and the route the map's rules ask for are still recorded.
+     */
+    suspend fun setSharing(on: Boolean) {
+        val raceId = race ?: return
+        paused = !on
+        choice.set(raceId, !on)
+        mutable.update { it.copy(sharing = on) }
+        // The server dropped the last pin with the pause, so the next one is sent even if nobody moved.
+        if (on) shared = null
+        live?.send(RealtimeCodec.pinPause(newId(), now(), !on))
+    }
 
     /** This racer moved: the next pin carries it, and the distances to teammates follow. */
     fun onPosition(latest: Position) {
@@ -79,7 +131,10 @@ class TeamLink(
      */
     suspend fun run(raceId: String, me: String, names: Map<String, String>, onRaceChanged: suspend () -> Unit) {
         lastSeq = null
-        mutable.value = TeamView(teammates = names.filterKeys { it != me }.map { (id, name) -> Teammate(id, name, "offline") })
+        paused = choice.paused(raceId)
+        race = raceId
+        mutable.value =
+            TeamView(teammates = names.filterKeys { it != me }.map { (id, name) -> Teammate(id, name, "offline") }, sharing = !paused)
         var failures = 0
         try {
             while (true) {
@@ -94,6 +149,7 @@ class TeamLink(
                 pause(backoffMs(failures) + jitterMs())
             }
         } finally {
+            race = null
             mutable.value = TeamView()
         }
     }
@@ -135,6 +191,9 @@ class TeamLink(
                     is RealtimeEvent.Welcome -> {
                         welcomed = true
                         mutable.update { it.copy(connected = true) }
+                        // The server may remember another answer from before; this phone's switch is the truth.
+                        socket.send(RealtimeCodec.pinPause(newId(), now(), paused))
+                        live = socket
                         timers?.cancel()
                         timers =
                             launch {
@@ -172,6 +231,7 @@ class TeamLink(
                 }
             }
         } finally {
+            live = null
             timers?.cancel()
             socket.close()
         }
@@ -185,12 +245,12 @@ class TeamLink(
         }
     }
 
-    /** Sends this racer's position at most once per [intervalSeconds], and only when it is new. */
+    /** Sends this racer's position at most once per [intervalSeconds], only when it is new, and never while sharing is off. */
     private suspend fun sharePins(socket: RealtimeSocket, intervalSeconds: Int) {
-        var sent: Position? = null
+        shared = null
         while (true) {
             val latest = position
-            if (latest != null && latest != sent) {
+            if (!paused && latest != null && latest != shared) {
                 val pin =
                     Pin(
                         latest.lat,
@@ -200,7 +260,7 @@ class TeamLink(
                         capturedAt = latest.capturedAt
                     )
                 socket.send(RealtimeCodec.pinUpdate(newId(), now(), pin))
-                sent = latest
+                shared = latest
             }
             pause(intervalSeconds * 1000L)
         }

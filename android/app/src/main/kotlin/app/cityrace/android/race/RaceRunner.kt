@@ -51,6 +51,11 @@ class RaceRunner(
     /** Milliseconds on the race clock, for the timer on screen. */
     fun elapsedMs(): Long = session?.elapsedMs() ?: 0
 
+    /** The racer's switch for letting the team see where they are. */
+    suspend fun setSharing(on: Boolean) {
+        teamLink?.setSharing(on)
+    }
+
     /**
      * Plays [race] for the racer [me] until the caller cancels. Returns false at once when the
      * race's bundle is not on this device or cannot be read.
