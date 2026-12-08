@@ -255,6 +255,50 @@ func (s *Service) Get(ctx context.Context, id, user uuid.UUID) (Race, error) {
 	return out, nil
 }
 
+// List returns up to limit of the user's races, newest first, and the cursor of
+// the next page ("" on the last). status "" means every status. Races whose
+// time limit has passed are timed out first, so the statuses are the truth.
+func (s *Service) List(ctx context.Context, user uuid.UUID, status, cursor string, limit int) ([]Race, string, error) {
+	q := store.New(s.pool)
+	now := s.now()
+	overdue, err := q.ListOverdueRaces(ctx, store.ListOverdueRacesParams{Now: &now, UserID: user})
+	if err != nil {
+		return nil, "", fmt.Errorf("list overdue races: %w", err)
+	}
+	for _, id := range overdue {
+		if _, err := s.timeOut(ctx, id); err != nil {
+			return nil, "", fmt.Errorf("time out race: %w", err)
+		}
+	}
+	arg := store.ListRacesOfUserParams{UserID: user, Lim: int32(limit + 1)}
+	if status != "" {
+		arg.Status = &status
+	}
+	if cursor != "" {
+		after, err := uuid.Parse(cursor)
+		if err != nil {
+			return nil, "", nil // a cursor this server never gave: nothing follows it
+		}
+		arg.After = &after
+	}
+	rows, err := q.ListRacesOfUser(ctx, arg)
+	if err != nil {
+		return nil, "", fmt.Errorf("list races: %w", err)
+	}
+	next := ""
+	if len(rows) > limit {
+		rows = rows[:limit]
+		next = rows[limit-1].ID.String()
+	}
+	out := make([]Race, len(rows))
+	for i, r := range rows {
+		if out[i], err = load(ctx, s.pool, r); err != nil {
+			return nil, "", err
+		}
+	}
+	return out, next, nil
+}
+
 // timeOut closes a race whose time limit has passed (finished_at = the limit).
 func (s *Service) timeOut(ctx context.Context, id uuid.UUID) (store.Race, error) {
 	var out store.Race

@@ -174,6 +174,38 @@ func (q *Queries) GetVersionForRace(ctx context.Context, arg GetVersionForRacePa
 	return i, err
 }
 
+const listOverdueRaces = `-- name: ListOverdueRaces :many
+SELECT r.id FROM races r
+WHERE r.status = 'in_progress' AND r.time_limit_at <= $1
+  AND (r.created_by = $2 OR EXISTS (SELECT 1 FROM race_participants p WHERE p.race_id = r.id AND p.user_id = $2))
+`
+
+type ListOverdueRacesParams struct {
+	Now    *time.Time
+	UserID uuid.UUID
+}
+
+// Races of a racer that are still marked in progress although their time limit has passed.
+func (q *Queries) ListOverdueRaces(ctx context.Context, arg ListOverdueRacesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOverdueRaces, arg.Now, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listParticipants = `-- name: ListParticipants :many
 SELECT user_id FROM race_participants WHERE race_id = $1 ORDER BY user_id
 `
@@ -191,6 +223,62 @@ func (q *Queries) ListParticipants(ctx context.Context, raceID uuid.UUID) ([]uui
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRacesOfUser = `-- name: ListRacesOfUser :many
+SELECT r.id, r.map_id, r.map_version, r.team_id, r.created_by, r.status, r.started_at, r.finished_at, r.time_limit_at, r.state, r.created_at, r.disqualified FROM races r
+WHERE (r.created_by = $1 OR EXISTS (SELECT 1 FROM race_participants p WHERE p.race_id = r.id AND p.user_id = $1))
+  AND ($2::text IS NULL OR r.status = $2)
+  AND ($3::uuid IS NULL
+       OR (r.created_at, r.id) < (SELECT c.created_at, c.id FROM races c WHERE c.id = $3))
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT $4
+`
+
+type ListRacesOfUserParams struct {
+	UserID uuid.UUID
+	Status *string
+	After  *uuid.UUID
+	Lim    int32
+}
+
+// A racer's history, newest first. The cursor is the id of the last race of the page before.
+func (q *Queries) ListRacesOfUser(ctx context.Context, arg ListRacesOfUserParams) ([]Race, error) {
+	rows, err := q.db.Query(ctx, listRacesOfUser,
+		arg.UserID,
+		arg.Status,
+		arg.After,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Race
+	for rows.Next() {
+		var i Race
+		if err := rows.Scan(
+			&i.ID,
+			&i.MapID,
+			&i.MapVersion,
+			&i.TeamID,
+			&i.CreatedBy,
+			&i.Status,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.TimeLimitAt,
+			&i.State,
+			&i.CreatedAt,
+			&i.Disqualified,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

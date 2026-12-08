@@ -130,6 +130,30 @@ func (h *Handler) GetRace(ctx context.Context, p gen.GetRaceParams) (gen.GetRace
 	return raceOut(r), nil
 }
 
+// ListMyRaces is the caller's race history, newest first.
+func (h *Handler) ListMyRaces(ctx context.Context, p gen.ListMyRacesParams) (gen.ListMyRacesRes, error) {
+	user, _ := callerID(ctx)
+	rows, next, err := h.deps.Races.List(ctx, user, string(p.Status.Or("")), p.Cursor.Or(""), p.Limit.Or(25))
+	if err != nil {
+		return nil, err
+	}
+	out := &gen.ListMyRacesOK{Items: make([]gen.RaceSummary, len(rows))}
+	for i, r := range rows {
+		full := raceOut(r)
+		out.Items[i] = gen.RaceSummary{
+			ID: full.ID, MapID: full.MapID, MapVersion: full.MapVersion, MapTitle: full.MapTitle, TeamID: full.TeamID,
+			Status: full.Status, StartedAt: full.StartedAt, FinishedAt: full.FinishedAt,
+			AdjustedElapsedSeconds: full.AdjustedElapsedSeconds,
+		}
+	}
+	if next != "" {
+		out.NextCursor = gen.NewOptNilNextCursor(gen.NextCursor(next))
+	} else {
+		out.NextCursor.SetToNull()
+	}
+	return out, nil
+}
+
 func (h *Handler) StartRace(ctx context.Context, req *gen.StartRaceReq, p gen.StartRaceParams) (gen.StartRaceRes, error) {
 	user, _ := callerID(ctx)
 	fix := races.Fix{Point: geo.Point{Lat: req.Location.Lat, Lng: req.Location.Lng}, AccuracyM: req.Location.AccuracyM}
