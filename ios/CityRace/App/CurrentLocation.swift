@@ -1,8 +1,8 @@
 import CityRaceAPI
 import CoreLocation
 
-/// One position fix, for the start-area check when a race starts. Tracking during the race is
-/// LocationKit's job (I5).
+/// One position fix, for the start-area check when a race starts. `RaceLocation` follows the racer
+/// during the race.
 @MainActor
 final class CurrentLocation {
     private let manager = CLLocationManager()

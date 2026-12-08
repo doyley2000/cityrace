@@ -4,6 +4,7 @@ import SwiftUI
 /// Draws whichever screen the flow model is on.
 struct RootView: View {
     let model: AppModel
+    let runner: RaceRunner
     let location: CurrentLocation
 
     var body: some View {
@@ -32,7 +33,7 @@ struct RootView: View {
         case .lobby(let lobby):
             LobbyView(model: model, location: location, lobby: lobby)
         case .racing(let racing):
-            RacingPlaceholderView(racing: racing)
+            RaceView(model: model, runner: runner, racing: racing)
         }
     }
 }
@@ -49,27 +50,5 @@ struct ErrorLine: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel("Problem: \(error)")
         }
-    }
-}
-
-/// The clock is running. The race screen (I5) replaces this.
-struct RacingPlaceholderView: View {
-    let racing: Racing
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Text(racing.mapTitle)
-                .font(.title.bold())
-            Text("The race is on.")
-                .font(.title3)
-            if let startedAt = racing.startedAt {
-                Text(startedAt, style: .timer)
-                    .font(.system(.largeTitle, design: .monospaced))
-            }
-            Text("The race screen arrives with the next milestone.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        .padding(24)
     }
 }

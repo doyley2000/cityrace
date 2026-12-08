@@ -8,6 +8,7 @@ import UIKit
 @MainActor
 struct AppEnvironment {
     let model: AppModel
+    let runner: RaceRunner
     let location = CurrentLocation()
 
     static func make() -> Result<AppEnvironment, any Error> {
@@ -28,16 +29,37 @@ struct AppEnvironment {
         let bundles = try BundleStore(
             database: database, assetsDirectory: support.appendingPathComponent("assets", isDirectory: true)
         )
-        let client = CityRaceClient(
-            transport: URLSessionTransport(), baseURL: AppConfig.apiBaseURL, tokens: KeychainTokenStore()
-        )
+        let transport = URLSessionTransport()
+        let client = CityRaceClient(transport: transport, baseURL: AppConfig.apiBaseURL, tokens: KeychainTokenStore())
+        let deviceID = Self.deviceID()
         let device = DeviceInfo(
-            deviceID: Self.deviceID(),
+            deviceID: deviceID,
             platform: "ios",
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
             osVersion: UIDevice.current.systemVersion
         )
-        model = AppModel(client: client, bundles: bundles, assets: URLSessionAssetFetcher()) { device }
+        model = AppModel(
+            client: client,
+            bundles: bundles,
+            assets: URLSessionAssetFetcher(),
+            activeRace: UserDefaultsActiveRaceStore()
+        ) { device }
+        runner = RaceRunner(
+            client: client,
+            bundles: bundles,
+            database: database,
+            sync: SyncEngine(
+                database: database,
+                transport: ClientSyncTransport(client: client),
+                deviceID: UUID(uuidString: deviceID) ?? UUID()
+            ),
+            photos: PhotoUploads(
+                directory: support.appendingPathComponent("media", isDirectory: true),
+                client: client,
+                transport: transport
+            ),
+            monotonicMs: { Monotonic.ms() }
+        )
     }
 
     /// An id for this install, made up once. It is not tied to the hardware or to the person.
