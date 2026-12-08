@@ -264,3 +264,38 @@ private func problem(_ status: Int, _ code: String) -> HTTPResponse {
     #expect(await store.load() == nil)
     #expect(await transport.requests.last?.bodyText == #"{"refresh_token":"fixture-refresh-token-1"}"#)
 }
+
+@Test func aPhotoUploadIsAskedForTheWayTheContractNamesIt() async throws {
+    let slot = #"""
+        {"upload_id":"0193a5b0-0000-7000-8000-0000000000aa","method":"PUT","url":"http://storage.test/media/p1",
+         "headers":{"Content-Type":"image/jpeg"},"expires_at":"2026-12-08T09:00:00Z","storage_key":"media/p1"}
+        """#
+    let transport = ScriptedTransport { request in
+        request.method == "POST" ? HTTPResponse(status: 201, body: Data(slot.utf8)) : Fixtures.response("race-started")
+    }
+    let client = try makeClient(transport, store: InMemoryTokenStore(try recordedSession()))
+
+    let answer = try await client.createMediaUpload(
+        raceID: "race-1",
+        mediaID: "0193a5b0-0000-7000-8000-0000000000bb",
+        kind: "challenge_photo",
+        mimeType: "image/jpeg",
+        bytes: 3,
+        capturedAt: Date(timeIntervalSince1970: 1_796_716_258),
+        sha256: String(repeating: "ab", count: 32),
+        stopID: "atlas-rockefeller"
+    )
+    #expect(answer.method == "PUT")
+    #expect(answer.url == "http://storage.test/media/p1")
+    #expect(answer.headers == ["Content-Type": "image/jpeg"])
+    #expect(try await client.raceSnapshot("race-1") == Fixtures.response("race-started").body)
+
+    let requests = await transport.requests
+    #expect(requests.map(\.target) == ["/v1/races/race-1/media", "/v1/races/race-1"])
+    #expect(
+        requests[0].bodyText
+            == #"{"bytes":3,"captured_at":"2026-12-08T07:50:58Z","kind":"challenge_photo","#
+            + #""media_id":"0193a5b0-0000-7000-8000-0000000000bb","mime_type":"image\/jpeg","#
+            + #""sha256":"\#(String(repeating: "ab", count: 32))","stop_id":"atlas-rockefeller"}"#
+    )
+}

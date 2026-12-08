@@ -223,6 +223,11 @@ public actor CityRaceClient {
         return try await authorized("POST", "/v1/races/\(seg(raceID))/start", body: Body(location: location))
     }
 
+    /// The race exactly as the server sent it, for the offline engine to reconcile from.
+    public func raceSnapshot(_ raceID: String) async throws -> Data {
+        try await authorizedRaw("GET", "/v1/races/\(seg(raceID))").body
+    }
+
     public func abandonRace(_ raceID: String) async throws -> Race {
         try await authorized("POST", "/v1/races/\(seg(raceID))/abandon")
     }
@@ -235,6 +240,42 @@ public actor CityRaceClient {
     /// is the `SyncResponse` body. Idempotent by `event_id`, so sending a batch twice is safe.
     public func sync(raceID: String, body: Data) async throws -> Data {
         try await authorizedRaw("POST", "/v1/races/\(seg(raceID))/sync", body: body).body
+    }
+
+    /// Asks where to upload a photo taken during the race. Idempotent per `mediaID`; asking again after
+    /// the upload is how the server notices that the file has landed.
+    public func createMediaUpload(
+        raceID: String,
+        mediaID: String,
+        kind: String,
+        mimeType: String,
+        bytes: Int,
+        capturedAt: Date,
+        sha256: String? = nil,
+        stopID: String? = nil
+    ) async throws -> UploadSlot {
+        struct Body: Encodable {
+            let mediaId: String
+            let kind: String
+            let mimeType: String
+            let bytes: Int
+            let capturedAt: Date
+            let sha256: String?
+            let stopId: String?
+        }
+        return try await authorized(
+            "POST",
+            "/v1/races/\(seg(raceID))/media",
+            body: Body(
+                mediaId: mediaID,
+                kind: kind,
+                mimeType: mimeType,
+                bytes: bytes,
+                capturedAt: capturedAt,
+                sha256: sha256,
+                stopId: stopID
+            )
+        )
     }
 
     public func leaderboard(

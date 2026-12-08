@@ -11,21 +11,44 @@ struct Harness {
     let server = FakeServer()
     let tokens = InMemoryTokenStore()
     let directory: TempDirectory
+    let active = MemoryActiveRaceStore()
+    let client: CityRaceClient
+    let bundles: BundleStore
     let app: AppModel
     let here = Fix(lat: 40.75236, lng: -73.97744, accuracyM: 8, capturedAt: Date(timeIntervalSince1970: 1_796_731_230))
 
     init() throws {
         directory = try TempDirectory()
-        let client = CityRaceClient(
+        client = CityRaceClient(
             transport: server,
             baseURL: URL(string: "http://api.test")!,
             tokens: tokens,
             now: { Date(timeIntervalSince1970: 1_796_731_200) }  // 2026-12-08T12:00:00Z
         )
-        let bundles = try BundleStore(database: try OfflineDatabase.inMemory(), assetsDirectory: directory.url)
-        app = AppModel(client: client, bundles: bundles, assets: FakeAssets(server: server)) {
+        bundles = try BundleStore(database: try OfflineDatabase.inMemory(), assetsDirectory: directory.url)
+        app = Self.model(client, bundles, server, active)
+    }
+
+    private static func model(
+        _ client: CityRaceClient, _ bundles: BundleStore, _ server: FakeServer, _ active: MemoryActiveRaceStore
+    ) -> AppModel {
+        AppModel(client: client, bundles: bundles, assets: FakeAssets(server: server), activeRace: active) {
             DeviceInfo(deviceID: "device-1", platform: "ios")
         }
+    }
+
+    /// The app after it was killed and opened again: same device, a fresh model.
+    func relaunched() -> AppModel { Self.model(client, bundles, server, active) }
+
+    /// Signed in, downloaded and started alone.
+    static func racing() async throws -> Harness {
+        let harness = try await signedIn()
+        harness.app.openMap(try harness.map)
+        await harness.app.startSolo()
+        await harness.app.download()
+        await harness.app.start(location: harness.here)
+        guard case .racing = harness.app.state.screen else { throw NotInLobby(screen: harness.app.state.screen) }
+        return harness
     }
 
     static func signedIn() async throws -> Harness {
@@ -287,4 +310,52 @@ private let captain = FakeServer.Member(id: "user-cap", name: "Cap", role: "capt
     #expect(try harness.map.mapID == "midtown")
     #expect(harness.app.state.error != nil)
     #expect(!harness.app.state.busy)
+}
+
+@MainActor @Test func aRaceInPlayIsPickedUpAgainWithoutTheNetwork() async throws {
+    let harness = try await Harness.racing()
+    #expect(harness.active.load()?.users == ["user-me"])
+    await harness.server.set { $0.offline = true }
+
+    let again = harness.relaunched()
+    await again.restore()
+    guard case .racing(let racing) = again.state.screen else {
+        Issue.record("expected the race to be picked up, got \(again.state)")
+        return
+    }
+    #expect(racing.raceID == "race-1")
+    #expect(racing.users == ["user-me"])
+    #expect(again.state.error == nil)
+}
+
+@MainActor @Test func closingARaceThatIsOverReturnsToTheCatalogueAndForgetsIt() async throws {
+    let harness = try await Harness.racing()
+    await harness.app.closeRace()
+    #expect(try harness.map.mapID == "midtown")
+    #expect(harness.active.load() == nil)
+
+    let again = harness.relaunched()
+    await again.restore()
+    guard case .catalogue = again.state.screen else {
+        Issue.record("expected the catalogue, got \(again.state)")
+        return
+    }
+}
+
+@MainActor @Test func givingUpNeedsTheServerAndTheRaceGoesOnWithoutIt() async throws {
+    let harness = try await Harness.racing()
+    await harness.server.set { $0.offline = true }
+    await harness.app.abandonRace()
+    guard case .racing = harness.app.state.screen else {
+        Issue.record("expected the race to go on, got \(harness.app.state)")
+        return
+    }
+    #expect(harness.app.state.error == "No connection. Check your signal and try again.")
+    #expect(harness.active.load() != nil)
+
+    await harness.server.set { $0.offline = false }
+    await harness.app.abandonRace()
+    #expect(try harness.map.mapID == "midtown")
+    #expect(await harness.server.log.contains("POST /v1/races/race-1/abandon"))
+    #expect(harness.active.load() == nil)
 }

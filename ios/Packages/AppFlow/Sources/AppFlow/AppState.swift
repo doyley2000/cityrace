@@ -25,7 +25,7 @@ public enum Screen: Sendable, Equatable {
     case catalogue(maps: [MapCard], loaded: Bool)
     case mapDetail(MapCard)
     case lobby(Lobby)
-    /// The clock is running. The race screen (I5) takes over from here.
+    /// The clock is running: the race screen plays it with a `RaceRunner`.
     case racing(Racing)
 }
 
@@ -77,18 +77,46 @@ public enum Download: Sendable, Equatable {
     case ready(bundleSHA256: String)
 }
 
-public struct Racing: Sendable, Equatable {
+public struct Racing: Sendable, Equatable, Codable {
     public var raceID: String
     public var mapID: String
     public var mapVersion: Int
     public var mapTitle: String
     public var startedAt: Date?
+    /// Everyone racing: this player alone, or the whole team.
+    public var users: [String]
 
-    public init(raceID: String, mapID: String, mapVersion: Int, mapTitle: String, startedAt: Date?) {
+    public init(
+        raceID: String,
+        mapID: String,
+        mapVersion: Int,
+        mapTitle: String,
+        startedAt: Date?,
+        users: [String] = []
+    ) {
         self.raceID = raceID
         self.mapID = mapID
         self.mapVersion = mapVersion
         self.mapTitle = mapTitle
         self.startedAt = startedAt
+        self.users = users
     }
+}
+
+/// Remembers the race in play, so a cold start goes straight back to it without the network.
+public protocol ActiveRaceStore: Sendable {
+    func load() -> Racing?
+    func save(_ race: Racing?)
+}
+
+/// An `ActiveRaceStore` that forgets when the process ends, for tests and previews.
+public final class MemoryActiveRaceStore: ActiveRaceStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var race: Racing?
+
+    public init() {}
+
+    public func load() -> Racing? { lock.withLock { race } }
+
+    public func save(_ race: Racing?) { lock.withLock { self.race = race } }
 }

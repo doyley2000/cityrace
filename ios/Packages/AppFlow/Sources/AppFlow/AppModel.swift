@@ -18,17 +18,20 @@ public final class AppModel {
     private let client: CityRaceClient
     private let bundles: BundleStore
     private let assets: any AssetFetcher
+    private let activeRace: any ActiveRaceStore
     private let device: @Sendable () -> DeviceInfo
 
     public init(
         client: CityRaceClient,
         bundles: BundleStore,
         assets: any AssetFetcher,
+        activeRace: any ActiveRaceStore = MemoryActiveRaceStore(),
         device: @escaping @Sendable () -> DeviceInfo
     ) {
         self.client = client
         self.bundles = bundles
         self.assets = assets
+        self.activeRace = activeRace
         self.device = device
     }
 
@@ -39,6 +42,13 @@ public final class AppModel {
         let user = (try? await client.session()) ?? nil
         guard let user else {
             state = AppState(screen: .signIn)
+            return
+        }
+        // A race in play comes first, and needs no network: its bundle is on the device.
+        if let race = activeRace.load(), race.users.contains(user.id),
+            (try? await bundles.installed(mapID: race.mapID, version: race.mapVersion)) != nil
+        {
+            state = AppState(user: user, screen: .racing(race))
             return
         }
         state = AppState(user: user, screen: .catalogue(maps: [], loaded: false))
@@ -251,15 +261,38 @@ public final class AppModel {
 
     private func racing(_ race: Race) {
         guard let lobby = lobby, race.status == "in_progress" else { return }
-        state.screen = .racing(
-            Racing(
-                raceID: race.id,
-                mapID: race.mapID,
-                mapVersion: race.mapVersion,
-                mapTitle: race.mapTitle ?? lobby.mapTitle,
-                startedAt: race.startedAt
-            )
+        var users = race.participantUserIDs
+        if users.isEmpty, let me = state.user?.id { users = [me] }
+        let racing = Racing(
+            raceID: race.id,
+            mapID: race.mapID,
+            mapVersion: race.mapVersion,
+            mapTitle: race.mapTitle ?? lobby.mapTitle,
+            startedAt: race.startedAt,
+            users: users
         )
+        activeRace.save(racing)
+        state.screen = .racing(racing)
+    }
+
+    /// The race is over (finished, timed out or closed by the server): back to the catalogue.
+    public func closeRace() async {
+        guard case .racing = state.screen else { return }
+        activeRace.save(nil)
+        state.screen = .catalogue(maps: [], loaded: false)
+        state.error = nil
+        await loadCatalogue()
+    }
+
+    /// Gives up the race in play. This needs the server, so it fails without a connection and the race goes on.
+    public func abandonRace() async {
+        guard case .racing(let racing) = state.screen else { return }
+        var abandoned = false
+        await attempt {
+            _ = try await self.client.abandonRace(racing.raceID)
+            abandoned = true
+        }
+        if abandoned { await closeRace() }
     }
 
     /// Leaves the lobby: a solo race is abandoned, a team is left (the server passes the captaincy on).

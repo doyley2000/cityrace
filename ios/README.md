@@ -7,10 +7,11 @@ CityRace/            the app target (every file in this folder is part of it)
 Packages/
   RaceEngine/        the race rules in pure Swift; passes the shared vectors in contracts/examples
   OfflineStore/      SQLite (GRDB): bundle and asset cache, outbox, breadcrumbs, race state, sync
-  LocationKit/       CoreLocation and CoreMotion behind protocols (milestone I5)
+  LocationKit/       CoreLocation and CoreMotion behind protocols (not used by the app yet)
   CityRaceAPI/       API client and DTOs
-  AppFlow/           what happens between a cold start and a running race, as a tested state machine;
-                     the SwiftUI views in CityRace/ only draw its state
+  AppFlow/           everything behind the screens, tested without a simulator: the flow from a cold
+                     start to a running race, and the race in play (session, sync runner, photo
+                     uploads); the SwiftUI views in CityRace/ only draw its state
 ```
 
 A debug build talks to `make backend-run` on the same Mac (`http://localhost:8080`) and offers sign-in
@@ -18,6 +19,10 @@ by email, which only development servers accept. Point any build at another serv
 argument `-CityRaceAPIBaseURL https://...`. Sign in with Apple needs the capability on the app id
 (a paid developer team); without one, remove `CityRace/CityRace.entitlements` from the build settings
 locally and use the email sign-in.
+
+During a race the app follows the racer only while it is on screen. The simulator has no camera, so
+a photo challenge offers the photo library there; set a location with Features > Location to reach
+a stop, or use "I'm here" and skip.
 
 Each package builds and tests on its own, without Xcode:
 
