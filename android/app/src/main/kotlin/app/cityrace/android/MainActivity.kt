@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             CityRaceTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                AppScreen(state, viewModel)
+                val race by viewModel.race.collectAsStateWithLifecycle()
+                AppScreen(state, race, viewModel)
             }
         }
     }

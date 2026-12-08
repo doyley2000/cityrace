@@ -1,0 +1,72 @@
+package app.cityrace.android.race
+
+import app.cityrace.engine.StopState
+import java.time.Instant
+
+/** A position reading, as the race needs it. */
+data class Position(val lat: Double, val lng: Double, val accuracyM: Double, val capturedAt: Instant, val speedMps: Double? = null)
+
+/** Everything the race screen draws. Plain values, rebuilt after every action. */
+data class RaceView(
+    val title: String,
+    val stops: List<StopLine>,
+    /** The stop in play, or null when there is none (finished, or waiting for the route to open). */
+    val current: CurrentStop? = null,
+    val penaltySeconds: Int = 0,
+    val bonusSeconds: Int = 0,
+    /** Seconds the skip button would cost, or null when skipping is not possible. */
+    val skipPenaltySeconds: Int? = null,
+    val timeLimitSeconds: Int = 0,
+    /** Set once the race is finished on this device. */
+    val finish: Finish? = null,
+    /** The server ended the race (abandoned or out of time). */
+    val closed: Boolean = false,
+    /** Actions the server has not confirmed yet. */
+    val unsynced: Int = 0,
+    /** A sentence about the last action. */
+    val message: String? = null
+)
+
+data class StopLine(val id: String, val title: String, val state: StopState, val penaltySeconds: Int)
+
+data class CurrentStop(
+    val id: String,
+    val title: String,
+    val address: String?,
+    val clue: String?,
+    /** The racer is at the stop and the challenge is open. */
+    val unlocked: Boolean,
+    /** Meters to the stop from the last position, when there is one. */
+    val distanceM: Int?,
+    /** This racer has checked in but the team rule is not met yet. */
+    val waitingForTeam: Boolean,
+    /** Seconds "I'm here" would cost, or null when it is not on offer from where the racer is. */
+    val manualCheckinPenaltySeconds: Int?,
+    val challenge: ChallengeView?,
+    val hints: List<HintView>,
+    /** What the racer reads after completing it. */
+    val completion: List<String>
+)
+
+data class ChallengeView(
+    val type: String,
+    val prompt: String,
+    val answerFormat: String,
+    val choices: List<Choice>,
+    val clues: List<String>,
+    /** Null when attempts are unlimited. */
+    val attemptsLeft: Int?,
+    /** This racer has answered correctly; the team rule waits for the others. */
+    val passed: Boolean
+)
+
+data class HintView(
+    val index: Int,
+    /** The hint, once paid for. */
+    val text: String?,
+    val penaltySeconds: Int,
+    /** A hint for the challenge cannot be bought before the stop is unlocked. */
+    val available: Boolean
+)
+
+data class Finish(val rawSeconds: Int, val penaltySeconds: Int, val bonusSeconds: Int, val adjustedSeconds: Int)

@@ -1,10 +1,16 @@
 package app.cityrace.android.di
 
 import android.content.Context
+import android.os.SystemClock
 import app.cityrace.android.BuildConfig
 import app.cityrace.android.data.DeviceIdentity
+import app.cityrace.android.data.PrefsActiveRaceStore
 import app.cityrace.android.data.PrefsTokenStore
+import app.cityrace.android.flow.ActiveRaceStore
 import app.cityrace.android.flow.AppController
+import app.cityrace.android.race.PhotoUploads
+import app.cityrace.android.race.RaceRunner
+import app.cityrace.android.race.RaceStores
 import app.cityrace.api.ApiException
 import app.cityrace.api.CityRaceApi
 import app.cityrace.api.HttpRequest
@@ -17,11 +23,13 @@ import app.cityrace.offline.AssetFetcher
 import app.cityrace.offline.SyncEngine
 import app.cityrace.offline.SyncTransport
 import app.cityrace.offline.room.OfflineStores
+import app.cityrace.offline.work.SyncWorker
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
 import java.io.IOException
 import javax.inject.Singleton
 
@@ -64,8 +72,41 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun controller(api: CityRaceApi, stores: OfflineStores, assets: AssetFetcher, device: DeviceIdentity): AppController =
-        AppController(api, stores.bundles, assets) { device.info() }
+    fun controller(
+        api: CityRaceApi,
+        stores: OfflineStores,
+        assets: AssetFetcher,
+        activeRace: ActiveRaceStore,
+        device: DeviceIdentity
+    ): AppController = AppController(api, stores.bundles, assets, activeRace) { device.info() }
+
+    @Provides
+    @Singleton
+    fun activeRace(@ApplicationContext context: Context): ActiveRaceStore = PrefsActiveRaceStore(context)
+
+    /** Photos wait in `files/media` until they are uploaded; the camera writes there through the FileProvider. */
+    @Provides
+    @Singleton
+    fun photos(@ApplicationContext context: Context, api: CityRaceApi, transport: HttpTransport): PhotoUploads =
+        PhotoUploads(File(context.filesDir, "media"), api, transport)
+
+    @Provides
+    @Singleton
+    fun raceRunner(
+        @ApplicationContext context: Context,
+        api: CityRaceApi,
+        stores: OfflineStores,
+        sync: SyncEngine,
+        photos: PhotoUploads
+    ): RaceRunner = RaceRunner(
+        api = api,
+        bundles = stores.bundles,
+        stores = RaceStores(stores.outbox, stores.raceStates, stores.breadcrumbs),
+        sync = sync,
+        photos = photos,
+        retryLater = { raceId -> SyncWorker.schedule(context, raceId) },
+        monotonicMs = SystemClock::elapsedRealtime
+    )
 
     @Provides
     @Singleton

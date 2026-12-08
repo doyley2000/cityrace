@@ -5,10 +5,14 @@ import androidx.lifecycle.viewModelScope
 import app.cityrace.android.flow.AppController
 import app.cityrace.android.flow.AppState
 import app.cityrace.android.flow.Screen
+import app.cityrace.android.race.Position
+import app.cityrace.android.race.RaceRunner
+import app.cityrace.android.race.RaceView
 import app.cityrace.api.Fix
 import app.cityrace.api.MapCard
 import app.cityrace.location.LocationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -20,8 +24,15 @@ import kotlinx.coroutines.launch
 
 /** Connects the screens to [AppController]: every tap becomes a coroutine in this view model's scope. */
 @HiltViewModel
-class AppViewModel @Inject constructor(private val controller: AppController, private val location: LocationSource) : ViewModel() {
+class AppViewModel @Inject constructor(
+    private val controller: AppController,
+    private val location: LocationSource,
+    private val runner: RaceRunner
+) : ViewModel() {
     val state: StateFlow<AppState> = controller.state
+
+    /** The race in play, while the flow is on the race screen. */
+    val race: StateFlow<RaceView?> = runner.view
 
     /** An invite code from a link that arrived before the player was signed in. */
     private var pendingInvite: String? = null
@@ -43,6 +54,53 @@ class AppViewModel @Inject constructor(private val controller: AppController, pr
                     }
                 }
         }
+        // While the flow is in a race, the runner plays it: positions in, view out, sync in the background.
+        viewModelScope.launch {
+            state
+                .map { it.screen as? Screen.Racing }
+                .distinctUntilChanged()
+                .collectLatest { racing ->
+                    val me = state.value.user?.id
+                    if (racing == null || me == null) return@collectLatest
+                    val positions =
+                        location.fixes().map {
+                            val capturedAt = if (it.timeMs > 0) Instant.ofEpochMilli(it.timeMs) else Instant.now()
+                            Position(it.lat, it.lng, it.accuracyM.toDouble(), capturedAt, it.speedMps?.toDouble())
+                        }
+                    if (!runner.run(racing, me, positions)) {
+                        controller.closeRace()
+                        controller.report("This race is no longer on this device.")
+                    }
+                }
+        }
+    }
+
+    // --- The race in play. None of these wait for the network. ---
+
+    fun raceElapsedMs(): Long = runner.elapsedMs()
+
+    fun selectStop(stopId: String) = launchRace { runner.select(stopId) }
+
+    fun checkInManually() = launchRace { runner.checkInManually() }
+
+    fun answer(text: String, choiceId: String) = launchRace { runner.answer(text, choiceId) }
+
+    fun useHint(index: Int) = launchRace { runner.useHint(index) }
+
+    fun skipStop() = launchRace { runner.skip() }
+
+    /** Where the camera should write the photo for the stop in play, with the id that names it. */
+    fun newPhoto(): Pair<String, File>? = runner.newPhoto()
+
+    fun photoTaken(mediaId: String) = launchRace { runner.photoTaken(mediaId) }
+
+    /** Leaves a race that is over. */
+    fun closeRace() = act { controller.closeRace() }
+
+    fun abandonRace() = act { controller.abandonRace() }
+
+    private fun launchRace(action: suspend () -> Unit) {
+        viewModelScope.launch { action() }
     }
 
     fun signInDev(email: String, name: String) = act { controller.signInDev(email, name) }
