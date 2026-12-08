@@ -95,6 +95,9 @@ dependencies {
     // The race map. MapLibre needs no API key; the basemap is a style URL (see mapStyleUrl above).
     implementation(libs.maplibre.android)
 
+    // The team invite as a QR code. Android has no encoder of its own.
+    implementation(libs.zxing.core)
+
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
