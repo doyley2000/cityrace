@@ -75,7 +75,14 @@ function MapRow({ map }: { map: MapSummary }) {
           <div className="muted">unpublished changes</div>
         )}
       </td>
-      <td>{map.current_version ?? '—'}</td>
+      <td>
+        {map.current_version ?? '—'}
+        {map.status !== 'archived' && (
+          <div>
+            <Link to={`/maps/${map.map_id}/publish`}>Versions</Link>
+          </div>
+        )}
+      </td>
       <td>{new Date(map.updated_at).toLocaleString()}</td>
       <td>
         {map.status !== 'archived' &&
