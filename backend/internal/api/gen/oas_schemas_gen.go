@@ -11,6 +11,22 @@ import (
 	"github.com/google/uuid"
 )
 
+type AbandonRaceConflict Problem
+
+func (*AbandonRaceConflict) abandonRaceRes() {}
+
+type AbandonRaceForbidden Problem
+
+func (*AbandonRaceForbidden) abandonRaceRes() {}
+
+type AbandonRaceNotFound Problem
+
+func (*AbandonRaceNotFound) abandonRaceRes() {}
+
+type AbandonRaceUnauthorized Problem
+
+func (*AbandonRaceUnauthorized) abandonRaceRes() {}
+
 // Mirrors map-schema.json.
 // Ref: #/components/schemas/Activity
 type Activity string
@@ -1449,6 +1465,18 @@ type ConnectRealtimeSwitchingProtocols struct{}
 
 func (*ConnectRealtimeSwitchingProtocols) connectRealtimeRes() {}
 
+type CreateMediaUploadConflict Problem
+
+func (*CreateMediaUploadConflict) createMediaUploadRes() {}
+
+type CreateMediaUploadForbidden Problem
+
+func (*CreateMediaUploadForbidden) createMediaUploadRes() {}
+
+type CreateMediaUploadNotFound Problem
+
+func (*CreateMediaUploadNotFound) createMediaUploadRes() {}
+
 type CreateMediaUploadReq struct {
 	MediaID    UUID                         `json:"media_id"`
 	Kind       CreateMediaUploadReqKind     `json:"kind"`
@@ -1718,6 +1746,30 @@ func (s *CreateMediaUploadReqVideoTriggerEvent) UnmarshalText(data []byte) error
 	}
 }
 
+type CreateMediaUploadRequestEntityTooLarge Problem
+
+func (*CreateMediaUploadRequestEntityTooLarge) createMediaUploadRes() {}
+
+type CreateMediaUploadUnauthorized Problem
+
+func (*CreateMediaUploadUnauthorized) createMediaUploadRes() {}
+
+type CreateMediaUploadUnsupportedMediaType Problem
+
+func (*CreateMediaUploadUnsupportedMediaType) createMediaUploadRes() {}
+
+type CreateRaceConflict Problem
+
+func (*CreateRaceConflict) createRaceRes() {}
+
+type CreateRaceForbidden Problem
+
+func (*CreateRaceForbidden) createRaceRes() {}
+
+type CreateRaceNotFound Problem
+
+func (*CreateRaceNotFound) createRaceRes() {}
+
 type CreateRaceReq struct {
 	MapID      Slug    `json:"map_id"`
 	MapVersion int     `json:"map_version"`
@@ -1753,6 +1805,14 @@ func (s *CreateRaceReq) SetMapVersion(val int) {
 func (s *CreateRaceReq) SetTeamID(val OptUUID) {
 	s.TeamID = val
 }
+
+type CreateRaceUnauthorized Problem
+
+func (*CreateRaceUnauthorized) createRaceRes() {}
+
+type CreateRealtimeTicketConflict Problem
+
+func (*CreateRealtimeTicketConflict) createRealtimeTicketRes() {}
 
 type CreateRealtimeTicketCreated struct {
 	Ticket    string    `json:"ticket"`
@@ -1792,6 +1852,14 @@ func (s *CreateRealtimeTicketCreated) SetExpiresAt(val time.Time) {
 
 func (*CreateRealtimeTicketCreated) createRealtimeTicketRes() {}
 
+type CreateRealtimeTicketForbidden Problem
+
+func (*CreateRealtimeTicketForbidden) createRealtimeTicketRes() {}
+
+type CreateRealtimeTicketNotFound Problem
+
+func (*CreateRealtimeTicketNotFound) createRealtimeTicketRes() {}
+
 type CreateRealtimeTicketReq struct {
 	RaceID UUID `json:"race_id"`
 }
@@ -1805,6 +1873,18 @@ func (s *CreateRealtimeTicketReq) GetRaceID() UUID {
 func (s *CreateRealtimeTicketReq) SetRaceID(val UUID) {
 	s.RaceID = val
 }
+
+type CreateRealtimeTicketUnauthorized Problem
+
+func (*CreateRealtimeTicketUnauthorized) createRealtimeTicketRes() {}
+
+type CreateTeamConflict Problem
+
+func (*CreateTeamConflict) createTeamRes() {}
+
+type CreateTeamNotFound Problem
+
+func (*CreateTeamNotFound) createTeamRes() {}
 
 type CreateTeamReq struct {
 	MapID Slug   `json:"map_id"`
@@ -1830,6 +1910,10 @@ func (s *CreateTeamReq) SetMapID(val Slug) {
 func (s *CreateTeamReq) SetName(val string) {
 	s.Name = val
 }
+
+type CreateTeamUnauthorized Problem
+
+func (*CreateTeamUnauthorized) createTeamRes() {}
 
 // DeleteMeAccepted is response for DeleteMe operation.
 type DeleteMeAccepted struct{}
@@ -2188,6 +2272,10 @@ func (s *GetLeaderboardDivision) UnmarshalText(data []byte) error {
 	}
 }
 
+type GetLeaderboardNotFound Problem
+
+func (*GetLeaderboardNotFound) getLeaderboardRes() {}
+
 type GetLeaderboardPeriod string
 
 const (
@@ -2243,6 +2331,18 @@ func (s *GetLeaderboardPeriod) UnmarshalText(data []byte) error {
 	}
 }
 
+type GetLeaderboardUnauthorized Problem
+
+func (*GetLeaderboardUnauthorized) getLeaderboardRes() {}
+
+type GetMapNotFound Problem
+
+func (*GetMapNotFound) getMapRes() {}
+
+type GetMapUnauthorized Problem
+
+func (*GetMapUnauthorized) getMapRes() {}
+
 type GetRaceBundleGone Problem
 
 func (*GetRaceBundleGone) getRaceBundleRes() {}
@@ -2256,6 +2356,10 @@ type GetRaceBundleNotModified struct{}
 
 func (*GetRaceBundleNotModified) getRaceBundleRes() {}
 
+type GetRaceBundleUnauthorized Problem
+
+func (*GetRaceBundleUnauthorized) getRaceBundleRes() {}
+
 type GetRaceForbidden Problem
 
 func (*GetRaceForbidden) getRaceRes() {}
@@ -2264,6 +2368,26 @@ type GetRaceNotFound Problem
 
 func (*GetRaceNotFound) getRaceRes() {}
 
+type GetRaceResultConflict Problem
+
+func (*GetRaceResultConflict) getRaceResultRes() {}
+
+type GetRaceResultForbidden Problem
+
+func (*GetRaceResultForbidden) getRaceResultRes() {}
+
+type GetRaceResultNotFound Problem
+
+func (*GetRaceResultNotFound) getRaceResultRes() {}
+
+type GetRaceResultUnauthorized Problem
+
+func (*GetRaceResultUnauthorized) getRaceResultRes() {}
+
+type GetRaceUnauthorized Problem
+
+func (*GetRaceUnauthorized) getRaceRes() {}
+
 type GetTeamForbidden Problem
 
 func (*GetTeamForbidden) getTeamRes() {}
@@ -2271,6 +2395,10 @@ func (*GetTeamForbidden) getTeamRes() {}
 type GetTeamNotFound Problem
 
 func (*GetTeamNotFound) getTeamRes() {}
+
+type GetTeamUnauthorized Problem
+
+func (*GetTeamUnauthorized) getTeamRes() {}
 
 type HexColor string
 
@@ -2395,6 +2523,10 @@ func (s *JoinTeamReq) GetInviteCode() InviteCode {
 func (s *JoinTeamReq) SetInviteCode(val InviteCode) {
 	s.InviteCode = val
 }
+
+type JoinTeamUnauthorized Problem
+
+func (*JoinTeamUnauthorized) joinTeamRes() {}
 
 // Ref: #/components/schemas/LatLng
 type LatLng struct {
@@ -5703,26 +5835,16 @@ func (s *Problem) SetRequestID(val OptString) {
 	s.RequestID = val
 }
 
-func (*Problem) abandonRaceRes()          {}
-func (*Problem) connectRealtimeRes()      {}
-func (*Problem) createMediaUploadRes()    {}
-func (*Problem) createRaceRes()           {}
-func (*Problem) createRealtimeTicketRes() {}
-func (*Problem) deleteMeRes()             {}
-func (*Problem) getHealthRes()            {}
-func (*Problem) getLeaderboardRes()       {}
-func (*Problem) getMapRes()               {}
-func (*Problem) getMeRes()                {}
-func (*Problem) getRaceResultRes()        {}
-func (*Problem) listMapsRes()             {}
-func (*Problem) listMyRacesRes()          {}
-func (*Problem) logoutRes()               {}
-func (*Problem) refreshTokensRes()        {}
-func (*Problem) rotateInviteCodeRes()     {}
-func (*Problem) setReadyRes()             {}
-func (*Problem) signInDevRes()            {}
-func (*Problem) startRaceRes()            {}
-func (*Problem) updateMeRes()             {}
+func (*Problem) connectRealtimeRes() {}
+func (*Problem) deleteMeRes()        {}
+func (*Problem) getHealthRes()       {}
+func (*Problem) getMeRes()           {}
+func (*Problem) listMapsRes()        {}
+func (*Problem) listMyRacesRes()     {}
+func (*Problem) logoutRes()          {}
+func (*Problem) refreshTokensRes()   {}
+func (*Problem) signInDevRes()       {}
+func (*Problem) updateMeRes()        {}
 
 // Merged schema.
 // Ref: #/components/schemas/Race
@@ -5959,7 +6081,9 @@ func (*Race) startRaceRes()   {}
 type RaceBundle struct {
 	MapID   Slug `json:"map_id"`
 	Version int  `json:"version"`
-	// SHA-256 of the canonical JSON `document`. Clients send it in `setReady`.
+	// SHA-256 of the canonical JSON bundle-form document as built at publish, before asset `uri`s are
+	// added (they are presigned per download, so they are not part of the hash). Stable for a (map_id,
+	// version). Clients send it in `setReady`.
 	BundleSHA256 string    `json:"bundle_sha256"`
 	GeneratedAt  time.Time `json:"generated_at"`
 	// When presigned asset URLs expire; refetch bundle after.
@@ -6884,6 +7008,42 @@ type RemoveTeamMemberNoContent struct{}
 
 func (*RemoveTeamMemberNoContent) removeTeamMemberRes() {}
 
+type RemoveTeamMemberNotFound Problem
+
+func (*RemoveTeamMemberNotFound) removeTeamMemberRes() {}
+
+type RemoveTeamMemberUnauthorized Problem
+
+func (*RemoveTeamMemberUnauthorized) removeTeamMemberRes() {}
+
+type RotateInviteCodeConflict Problem
+
+func (*RotateInviteCodeConflict) rotateInviteCodeRes() {}
+
+type RotateInviteCodeForbidden Problem
+
+func (*RotateInviteCodeForbidden) rotateInviteCodeRes() {}
+
+type RotateInviteCodeNotFound Problem
+
+func (*RotateInviteCodeNotFound) rotateInviteCodeRes() {}
+
+type RotateInviteCodeUnauthorized Problem
+
+func (*RotateInviteCodeUnauthorized) rotateInviteCodeRes() {}
+
+type SetReadyConflict Problem
+
+func (*SetReadyConflict) setReadyRes() {}
+
+type SetReadyForbidden Problem
+
+func (*SetReadyForbidden) setReadyRes() {}
+
+type SetReadyNotFound Problem
+
+func (*SetReadyNotFound) setReadyRes() {}
+
 type SetReadyReq struct {
 	Ready        bool   `json:"ready"`
 	BundleSHA256 string `json:"bundle_sha256"`
@@ -6908,6 +7068,10 @@ func (s *SetReadyReq) SetReady(val bool) {
 func (s *SetReadyReq) SetBundleSHA256(val string) {
 	s.BundleSHA256 = val
 }
+
+type SetReadyUnauthorized Problem
+
+func (*SetReadyUnauthorized) setReadyRes() {}
 
 type SignInDevReq struct {
 	Email       string                  `json:"email"`
@@ -7110,6 +7274,18 @@ func (*SignInWithGoogleUnauthorized) signInWithGoogleRes() {}
 
 type Slug string
 
+type StartRaceConflict Problem
+
+func (*StartRaceConflict) startRaceRes() {}
+
+type StartRaceForbidden Problem
+
+func (*StartRaceForbidden) startRaceRes() {}
+
+type StartRaceNotFound Problem
+
+func (*StartRaceNotFound) startRaceRes() {}
+
 type StartRaceReq struct {
 	Location Fix `json:"location"`
 }
@@ -7123,6 +7299,10 @@ func (s *StartRaceReq) GetLocation() Fix {
 func (s *StartRaceReq) SetLocation(val Fix) {
 	s.Location = val
 }
+
+type StartRaceUnauthorized Problem
+
+func (*StartRaceUnauthorized) startRaceRes() {}
 
 // Ref: #/components/schemas/StopProgress
 type StopProgress struct {
@@ -7635,9 +7815,17 @@ type SyncRaceForbidden Problem
 
 func (*SyncRaceForbidden) syncRaceRes() {}
 
+type SyncRaceNotFound Problem
+
+func (*SyncRaceNotFound) syncRaceRes() {}
+
 type SyncRaceRequestEntityTooLarge Problem
 
 func (*SyncRaceRequestEntityTooLarge) syncRaceRes() {}
+
+type SyncRaceUnauthorized Problem
+
+func (*SyncRaceUnauthorized) syncRaceRes() {}
 
 // Ref: #/components/schemas/SyncRequest
 type SyncRequest struct {

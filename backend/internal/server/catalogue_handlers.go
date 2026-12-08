@@ -49,7 +49,7 @@ func (h *Handler) ListMaps(ctx context.Context, p gen.ListMapsParams) (gen.ListM
 func (h *Handler) GetMap(ctx context.Context, p gen.GetMapParams) (gen.GetMapRes, error) {
 	c, err := h.deps.Maps.CatalogueCard(ctx, string(p.MapId), time.Now())
 	if errors.Is(err, maps.ErrNotFound) {
-		return notFound(ctx), nil
+		return (*gen.GetMapNotFound)(notFound(ctx)), nil
 	} else if err != nil {
 		return nil, err
 	}
