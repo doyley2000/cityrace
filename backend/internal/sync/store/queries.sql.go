@@ -12,6 +12,106 @@ import (
 	"github.com/google/uuid"
 )
 
+const anyDisqualifying = `-- name: AnyDisqualifying :one
+SELECT EXISTS (SELECT 1 FROM race_violations WHERE race_id = $1 AND action = 'disqualify_leaderboard')
+`
+
+func (q *Queries) AnyDisqualifying(ctx context.Context, raceID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, anyDisqualifying, raceID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const breadcrumbs = `-- name: Breadcrumbs :many
+SELECT t_ms, ST_Y(location::geometry)::float8 AS lat, ST_X(location::geometry)::float8 AS lng FROM race_breadcrumbs
+WHERE race_id = $1 AND user_id = $2 ORDER BY t_ms
+`
+
+type BreadcrumbsParams struct {
+	RaceID uuid.UUID
+	UserID uuid.UUID
+}
+
+type BreadcrumbsRow struct {
+	TMs int64
+	Lat float64
+	Lng float64
+}
+
+func (q *Queries) Breadcrumbs(ctx context.Context, arg BreadcrumbsParams) ([]BreadcrumbsRow, error) {
+	rows, err := q.db.Query(ctx, breadcrumbs, arg.RaceID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BreadcrumbsRow
+	for rows.Next() {
+		var i BreadcrumbsRow
+		if err := rows.Scan(&i.TMs, &i.Lat, &i.Lng); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const clearViolations = `-- name: ClearViolations :exec
+DELETE FROM race_violations WHERE race_id = $1 AND user_id = $2
+`
+
+type ClearViolationsParams struct {
+	RaceID uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) ClearViolations(ctx context.Context, arg ClearViolationsParams) error {
+	_, err := q.db.Exec(ctx, clearViolations, arg.RaceID, arg.UserID)
+	return err
+}
+
+const insertBreadcrumbs = `-- name: InsertBreadcrumbs :execrows
+INSERT INTO race_breadcrumbs (race_id, user_id, t_ms, location, acc_m, alt_m, spd_mps, hdg_deg)
+SELECT $1, $2, b.t, ST_SetSRID(ST_MakePoint(b.lng, b.lat), 4326)::geography, b.acc, NULLIF(b.alt, 'NaN'::real), NULLIF(b.spd, 'NaN'::real), NULLIF(b.hdg, 'NaN'::real)
+FROM (SELECT unnest($3::bigint[]) AS t, unnest($4::float8[]) AS lat, unnest($5::float8[]) AS lng,
+             unnest($6::real[]) AS acc, unnest($7::real[]) AS alt, unnest($8::real[]) AS spd, unnest($9::real[]) AS hdg) b
+ON CONFLICT DO NOTHING
+`
+
+type InsertBreadcrumbsParams struct {
+	RaceID uuid.UUID
+	UserID uuid.UUID
+	T      []int64
+	Lat    []float64
+	Lng    []float64
+	Acc    []float32
+	Alt    []float32
+	Spd    []float32
+	Hdg    []float32
+}
+
+// Optional values travel as NaN (steps: -1) because array elements cannot be NULL here.
+func (q *Queries) InsertBreadcrumbs(ctx context.Context, arg InsertBreadcrumbsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertBreadcrumbs,
+		arg.RaceID,
+		arg.UserID,
+		arg.T,
+		arg.Lat,
+		arg.Lng,
+		arg.Acc,
+		arg.Alt,
+		arg.Spd,
+		arg.Hdg,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertEvent = `-- name: InsertEvent :one
 INSERT INTO race_events (event_id, race_id, user_id, device_id, batch_id, type, monotonic_ms, payload, rejected_code)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -47,6 +147,72 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) (int64
 	return seq, err
 }
 
+const insertMotion = `-- name: InsertMotion :execrows
+INSERT INTO race_motion (race_id, user_id, t_start_ms, t_end_ms, activity, confidence, steps)
+SELECT $1, $2, m.t_start, m.t_end, m.activity, m.confidence, NULLIF(m.steps, -1)
+FROM (SELECT unnest($3::bigint[]) AS t_start, unnest($4::bigint[]) AS t_end, unnest($5::text[]) AS activity,
+             unnest($6::text[]) AS confidence, unnest($7::int[]) AS steps) m
+ON CONFLICT DO NOTHING
+`
+
+type InsertMotionParams struct {
+	RaceID     uuid.UUID
+	UserID     uuid.UUID
+	TStart     []int64
+	TEnd       []int64
+	Activity   []string
+	Confidence []string
+	Steps      []int32
+}
+
+func (q *Queries) InsertMotion(ctx context.Context, arg InsertMotionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertMotion,
+		arg.RaceID,
+		arg.UserID,
+		arg.TStart,
+		arg.TEnd,
+		arg.Activity,
+		arg.Confidence,
+		arg.Steps,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertViolation = `-- name: InsertViolation :exec
+INSERT INTO race_violations (id, race_id, user_id, rule_index, activity, action, started_ms, duration_seconds, penalty_seconds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+`
+
+type InsertViolationParams struct {
+	ID              uuid.UUID
+	RaceID          uuid.UUID
+	UserID          uuid.UUID
+	RuleIndex       int32
+	Activity        string
+	Action          string
+	StartedMs       int64
+	DurationSeconds int32
+	PenaltySeconds  int32
+}
+
+func (q *Queries) InsertViolation(ctx context.Context, arg InsertViolationParams) error {
+	_, err := q.db.Exec(ctx, insertViolation,
+		arg.ID,
+		arg.RaceID,
+		arg.UserID,
+		arg.RuleIndex,
+		arg.Activity,
+		arg.Action,
+		arg.StartedMs,
+		arg.DurationSeconds,
+		arg.PenaltySeconds,
+	)
+	return err
+}
+
 const knownEvents = `-- name: KnownEvents :many
 SELECT event_id FROM race_events WHERE event_id = ANY($1::uuid[])
 `
@@ -80,6 +246,48 @@ func (q *Queries) LastSeq(ctx context.Context, raceID uuid.UUID) (int64, error) 
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const motion = `-- name: Motion :many
+SELECT t_start_ms, t_end_ms, activity, confidence FROM race_motion
+WHERE race_id = $1 AND user_id = $2 ORDER BY t_start_ms
+`
+
+type MotionParams struct {
+	RaceID uuid.UUID
+	UserID uuid.UUID
+}
+
+type MotionRow struct {
+	TStartMs   int64
+	TEndMs     int64
+	Activity   string
+	Confidence string
+}
+
+func (q *Queries) Motion(ctx context.Context, arg MotionParams) ([]MotionRow, error) {
+	rows, err := q.db.Query(ctx, motion, arg.RaceID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MotionRow
+	for rows.Next() {
+		var i MotionRow
+		if err := rows.Scan(
+			&i.TStartMs,
+			&i.TEndMs,
+			&i.Activity,
+			&i.Confidence,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const presence = `-- name: Presence :many
@@ -167,6 +375,20 @@ func (q *Queries) SeenAt(ctx context.Context, arg SeenAtParams) error {
 		arg.RaceID,
 		arg.UserID,
 	)
+	return err
+}
+
+const setDisqualified = `-- name: SetDisqualified :exec
+UPDATE races SET disqualified = $2 WHERE id = $1
+`
+
+type SetDisqualifiedParams struct {
+	ID           uuid.UUID
+	Disqualified bool
+}
+
+func (q *Queries) SetDisqualified(ctx context.Context, arg SetDisqualifiedParams) error {
+	_, err := q.db.Exec(ctx, setDisqualified, arg.ID, arg.Disqualified)
 	return err
 }
 

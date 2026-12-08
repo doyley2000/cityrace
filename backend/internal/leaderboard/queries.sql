@@ -2,7 +2,9 @@
 INSERT INTO leaderboard_entries (race_id, map_id, map_version, division, team_id, user_id, member_count,
                                  adjusted_elapsed_seconds, raw_elapsed_seconds, penalty_seconds, finished_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-ON CONFLICT (race_id) DO NOTHING;
+ON CONFLICT (race_id) DO UPDATE
+SET adjusted_elapsed_seconds = EXCLUDED.adjusted_elapsed_seconds, raw_elapsed_seconds = EXCLUDED.raw_elapsed_seconds,
+    penalty_seconds = EXCLUDED.penalty_seconds, finished_at = EXCLUDED.finished_at;
 
 -- name: DeleteEntry :exec
 DELETE FROM leaderboard_entries WHERE race_id = $1;

@@ -80,17 +80,29 @@ type MapVersion struct {
 }
 
 type Race struct {
-	ID          uuid.UUID
-	MapID       string
-	MapVersion  int32
-	TeamID      *uuid.UUID
-	CreatedBy   uuid.UUID
-	Status      string
-	StartedAt   *time.Time
-	FinishedAt  *time.Time
-	TimeLimitAt *time.Time
-	State       []byte
-	CreatedAt   time.Time
+	ID           uuid.UUID
+	MapID        string
+	MapVersion   int32
+	TeamID       *uuid.UUID
+	CreatedBy    uuid.UUID
+	Status       string
+	StartedAt    *time.Time
+	FinishedAt   *time.Time
+	TimeLimitAt  *time.Time
+	State        []byte
+	CreatedAt    time.Time
+	Disqualified bool
+}
+
+type RaceBreadcrumb struct {
+	RaceID   uuid.UUID
+	UserID   uuid.UUID
+	TMs      int64
+	Location interface{}
+	AccM     float32
+	AltM     *float32
+	SpdMps   *float32
+	HdgDeg   *float32
 }
 
 type RaceEvent struct {
@@ -107,6 +119,32 @@ type RaceEvent struct {
 	ReceivedAt   time.Time
 }
 
+type RaceMedium struct {
+	MediaID    uuid.UUID
+	RaceID     uuid.UUID
+	UserID     uuid.UUID
+	Kind       string
+	MimeType   string
+	Bytes      int64
+	Sha256     *string
+	StopID     *string
+	CapturedAt time.Time
+	Location   interface{}
+	StorageKey string
+	Status     string
+	CreatedAt  time.Time
+}
+
+type RaceMotion struct {
+	RaceID     uuid.UUID
+	UserID     uuid.UUID
+	TStartMs   int64
+	TEndMs     int64
+	Activity   string
+	Confidence string
+	Steps      *int32
+}
+
 type RaceParticipant struct {
 	RaceID         uuid.UUID
 	UserID         uuid.UUID
@@ -114,6 +152,18 @@ type RaceParticipant struct {
 	LastSeenAt     *time.Time
 	LastLocation   interface{}
 	LastLocationAt *time.Time
+}
+
+type RaceViolation struct {
+	ID              uuid.UUID
+	RaceID          uuid.UUID
+	UserID          uuid.UUID
+	RuleIndex       int32
+	Activity        string
+	Action          string
+	StartedMs       int64
+	DurationSeconds int32
+	PenaltySeconds  int32
 }
 
 type RefreshToken struct {

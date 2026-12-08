@@ -37,3 +37,39 @@ UPDATE race_participants
 SET last_seen_at = @at, last_location_at = @at,
     last_location = ST_SetSRID(ST_MakePoint(@lng::float8, @lat::float8), 4326)::geography
 WHERE race_id = @race_id AND user_id = @user_id;
+
+-- name: InsertBreadcrumbs :execrows
+-- Optional values travel as NaN (steps: -1) because array elements cannot be NULL here.
+INSERT INTO race_breadcrumbs (race_id, user_id, t_ms, location, acc_m, alt_m, spd_mps, hdg_deg)
+SELECT @race_id, @user_id, b.t, ST_SetSRID(ST_MakePoint(b.lng, b.lat), 4326)::geography, b.acc, NULLIF(b.alt, 'NaN'::real), NULLIF(b.spd, 'NaN'::real), NULLIF(b.hdg, 'NaN'::real)
+FROM (SELECT unnest(@t::bigint[]) AS t, unnest(@lat::float8[]) AS lat, unnest(@lng::float8[]) AS lng,
+             unnest(@acc::real[]) AS acc, unnest(@alt::real[]) AS alt, unnest(@spd::real[]) AS spd, unnest(@hdg::real[]) AS hdg) b
+ON CONFLICT DO NOTHING;
+
+-- name: InsertMotion :execrows
+INSERT INTO race_motion (race_id, user_id, t_start_ms, t_end_ms, activity, confidence, steps)
+SELECT @race_id, @user_id, m.t_start, m.t_end, m.activity, m.confidence, NULLIF(m.steps, -1)
+FROM (SELECT unnest(@t_start::bigint[]) AS t_start, unnest(@t_end::bigint[]) AS t_end, unnest(@activity::text[]) AS activity,
+             unnest(@confidence::text[]) AS confidence, unnest(@steps::int[]) AS steps) m
+ON CONFLICT DO NOTHING;
+
+-- name: Motion :many
+SELECT t_start_ms, t_end_ms, activity, confidence FROM race_motion
+WHERE race_id = $1 AND user_id = $2 ORDER BY t_start_ms;
+
+-- name: Breadcrumbs :many
+SELECT t_ms, ST_Y(location::geometry)::float8 AS lat, ST_X(location::geometry)::float8 AS lng FROM race_breadcrumbs
+WHERE race_id = $1 AND user_id = $2 ORDER BY t_ms;
+
+-- name: ClearViolations :exec
+DELETE FROM race_violations WHERE race_id = $1 AND user_id = $2;
+
+-- name: InsertViolation :exec
+INSERT INTO race_violations (id, race_id, user_id, rule_index, activity, action, started_ms, duration_seconds, penalty_seconds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
+-- name: AnyDisqualifying :one
+SELECT EXISTS (SELECT 1 FROM race_violations WHERE race_id = $1 AND action = 'disqualify_leaderboard');
+
+-- name: SetDisqualified :exec
+UPDATE races SET disqualified = $2 WHERE id = $1;

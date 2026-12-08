@@ -27,7 +27,7 @@ func (q *Queries) AddParticipant(ctx context.Context, arg AddParticipantParams) 
 }
 
 const closeRace = `-- name: CloseRace :one
-UPDATE races SET status = $2, finished_at = $3 WHERE id = $1 RETURNING id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at
+UPDATE races SET status = $2, finished_at = $3 WHERE id = $1 RETURNING id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at, disqualified
 `
 
 type CloseRaceParams struct {
@@ -51,12 +51,13 @@ func (q *Queries) CloseRace(ctx context.Context, arg CloseRaceParams) (Race, err
 		&i.TimeLimitAt,
 		&i.State,
 		&i.CreatedAt,
+		&i.Disqualified,
 	)
 	return i, err
 }
 
 const createRace = `-- name: CreateRace :one
-INSERT INTO races (id, map_id, map_version, team_id, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at
+INSERT INTO races (id, map_id, map_version, team_id, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at, disqualified
 `
 
 type CreateRaceParams struct {
@@ -88,12 +89,13 @@ func (q *Queries) CreateRace(ctx context.Context, arg CreateRaceParams) (Race, e
 		&i.TimeLimitAt,
 		&i.State,
 		&i.CreatedAt,
+		&i.Disqualified,
 	)
 	return i, err
 }
 
 const getRace = `-- name: GetRace :one
-SELECT id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at FROM races WHERE id = $1
+SELECT id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at, disqualified FROM races WHERE id = $1
 `
 
 func (q *Queries) GetRace(ctx context.Context, id uuid.UUID) (Race, error) {
@@ -111,12 +113,13 @@ func (q *Queries) GetRace(ctx context.Context, id uuid.UUID) (Race, error) {
 		&i.TimeLimitAt,
 		&i.State,
 		&i.CreatedAt,
+		&i.Disqualified,
 	)
 	return i, err
 }
 
 const getRaceForUpdate = `-- name: GetRaceForUpdate :one
-SELECT id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at FROM races WHERE id = $1 FOR UPDATE
+SELECT id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at, disqualified FROM races WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetRaceForUpdate(ctx context.Context, id uuid.UUID) (Race, error) {
@@ -134,6 +137,7 @@ func (q *Queries) GetRaceForUpdate(ctx context.Context, id uuid.UUID) (Race, err
 		&i.TimeLimitAt,
 		&i.State,
 		&i.CreatedAt,
+		&i.Disqualified,
 	)
 	return i, err
 }
@@ -194,6 +198,49 @@ func (q *Queries) ListParticipants(ctx context.Context, raceID uuid.UUID) ([]uui
 	return items, nil
 }
 
+const listViolations = `-- name: ListViolations :many
+SELECT id, user_id, activity, action, started_ms, duration_seconds, penalty_seconds
+FROM race_violations WHERE race_id = $1 ORDER BY started_ms, id
+`
+
+type ListViolationsRow struct {
+	ID              uuid.UUID
+	UserID          uuid.UUID
+	Activity        string
+	Action          string
+	StartedMs       int64
+	DurationSeconds int32
+	PenaltySeconds  int32
+}
+
+func (q *Queries) ListViolations(ctx context.Context, raceID uuid.UUID) ([]ListViolationsRow, error) {
+	rows, err := q.db.Query(ctx, listViolations, raceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListViolationsRow
+	for rows.Next() {
+		var i ListViolationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Activity,
+			&i.Action,
+			&i.StartedMs,
+			&i.DurationSeconds,
+			&i.PenaltySeconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markAllSeen = `-- name: MarkAllSeen :exec
 UPDATE race_participants SET last_seen_at = $2 WHERE race_id = $1
 `
@@ -242,7 +289,7 @@ func (q *Queries) SetState(ctx context.Context, arg SetStateParams) error {
 }
 
 const startRace = `-- name: StartRace :one
-UPDATE races SET status = 'in_progress', started_at = $2, time_limit_at = $3 WHERE id = $1 RETURNING id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at
+UPDATE races SET status = 'in_progress', started_at = $2, time_limit_at = $3 WHERE id = $1 RETURNING id, map_id, map_version, team_id, created_by, status, started_at, finished_at, time_limit_at, state, created_at, disqualified
 `
 
 type StartRaceParams struct {
@@ -266,6 +313,7 @@ func (q *Queries) StartRace(ctx context.Context, arg StartRaceParams) (Race, err
 		&i.TimeLimitAt,
 		&i.State,
 		&i.CreatedAt,
+		&i.Disqualified,
 	)
 	return i, err
 }

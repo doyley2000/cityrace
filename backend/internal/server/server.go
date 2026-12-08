@@ -20,6 +20,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/bundles"
 	"github.com/doyley2000/cityrace/backend/internal/leaderboard"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
+	"github.com/doyley2000/cityrace/backend/internal/media"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 	"github.com/doyley2000/cityrace/backend/internal/races"
 	"github.com/doyley2000/cityrace/backend/internal/realtime"
@@ -50,6 +51,7 @@ type Deps struct {
 	Sync    *racesync.Service // offline outbox ingest (B5)
 
 	Leaderboard *leaderboard.Service // rankings and results (B7)
+	Media       *media.Service       // race photo uploads (B6)
 	Realtime    *realtime.Hub        // live pins and team notifications (B8); nil disables
 	PublicURL   string               // base URL clients use, for the realtime ticket URL
 }

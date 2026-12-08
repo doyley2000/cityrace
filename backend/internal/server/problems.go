@@ -266,3 +266,25 @@ func createRealtimeTicketProblem(ctx context.Context, err error) (gen.CreateReal
 	}
 	return nil, false
 }
+
+func createMediaUploadProblem(ctx context.Context, err error) (gen.CreateMediaUploadRes, bool) {
+	pr := domainProblem(ctx, err)
+	if pr == nil {
+		return nil, false
+	}
+	switch pr.Status {
+	case 401:
+		return (*gen.CreateMediaUploadUnauthorized)(pr), true
+	case 403:
+		return (*gen.CreateMediaUploadForbidden)(pr), true
+	case 404:
+		return (*gen.CreateMediaUploadNotFound)(pr), true
+	case 409:
+		return (*gen.CreateMediaUploadConflict)(pr), true
+	case 413:
+		return (*gen.CreateMediaUploadRequestEntityTooLarge)(pr), true
+	case 415:
+		return (*gen.CreateMediaUploadUnsupportedMediaType)(pr), true
+	}
+	return nil, false
+}

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/engine"
 	"github.com/doyley2000/cityrace/backend/internal/geo"
 	"github.com/doyley2000/cityrace/backend/internal/leaderboard"
+	"github.com/doyley2000/cityrace/backend/internal/movement"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 	racestore "github.com/doyley2000/cityrace/backend/internal/races/store"
 	"github.com/doyley2000/cityrace/backend/internal/sync/store"
@@ -52,12 +54,28 @@ type Position struct {
 	MonotonicMs int64
 }
 
+// Breadcrumb is one GPS sample; Alt, Spd and Hdg are optional.
+type Breadcrumb struct {
+	TMs           int64
+	Lat, Lng, Acc float64
+	Alt, Spd, Hdg *float64
+}
+
+// Motion is one OS motion-activity segment.
+type Motion struct {
+	StartMs, EndMs int64
+	Activity       string
+	Confidence     string
+	Steps          *int
+}
+
 // Request is one outbox batch.
 type Request struct {
-	DeviceID uuid.UUID
-	BatchID  uuid.UUID
-	Events   []Event
-	Latest   *Position // newest breadcrumb, if any
+	DeviceID    uuid.UUID
+	BatchID     uuid.UUID
+	Events      []Event
+	Breadcrumbs []Breadcrumb
+	Motion      []Motion
 }
 
 // Rejection is the final verdict on an event that did not count.
@@ -73,6 +91,8 @@ type Result struct {
 	Duplicate []uuid.UUID
 	Rejected  []Rejection
 	Cursor    int64
+	// How many breadcrumbs and motion segments of the batch were new.
+	Breadcrumbs, Motion int
 }
 
 type Service struct {
@@ -210,7 +230,14 @@ func (s *Service) Sync(ctx context.Context, raceID, user uuid.UUID, req Request)
 		if race.Status == "in_progress" {
 			eng.Apply(engine.Event{Type: engine.Refresh, MonotonicMs: min(elapsed.Milliseconds(), eng.TimeLimitMs()), Active: active})
 		}
-		if err := settle(ctx, tx, race, eng, v.Document, len(present), now); err != nil {
+		if res.Breadcrumbs, res.Motion, err = storeTelemetry(ctx, q, raceID, user, req); err != nil {
+			return err
+		}
+		disqualified, err := judgeMovement(ctx, q, race, user, eng, v.Document)
+		if err != nil {
+			return err
+		}
+		if err := settle(ctx, tx, race, eng, v.Document, len(present), disqualified, now); err != nil {
 			return err
 		}
 		state, err := json.Marshal(eng.State)
@@ -236,7 +263,12 @@ func or[T any](p *T, def T) T {
 // latest is the racer's newest position in the batch: the newest breadcrumb,
 // else the newest event that carries a fix.
 func latest(req Request) *Position {
-	best := req.Latest
+	var best *Position
+	for _, b := range req.Breadcrumbs {
+		if best == nil || b.TMs > best.MonotonicMs {
+			best = &Position{Point: geo.Point{Lat: b.Lat, Lng: b.Lng}, MonotonicMs: b.TMs}
+		}
+	}
 	for _, ev := range req.Events {
 		if ev.Location != nil && (best == nil || ev.MonotonicMs > best.MonotonicMs) {
 			best = &Position{Point: ev.Location.Point, MonotonicMs: ev.MonotonicMs}
@@ -302,37 +334,142 @@ func (s *Service) engineEvent(ev Event, user uuid.UUID, doc view, present []stor
 
 // settle moves the race row to its outcome: finished when the engine has an
 // accepted finish (also for a race already timed out, so a finish uploaded
-// late from the subway still counts), timed out when the limit has passed.
-func settle(ctx context.Context, tx pgx.Tx, race racestore.Race, eng *engine.Race, doc []byte, racers int, now time.Time) error {
+// late from the subway still counts), timed out when the limit has passed. A
+// finished race is put on its leaderboard, or taken off it when a movement
+// rule disqualified it; scores are refreshed because late telemetry can still
+// add penalties.
+func settle(ctx context.Context, tx pgx.Tx, race racestore.Race, eng *engine.Race, doc []byte, racers int, disqualified bool, now time.Time) error {
 	q := store.New(tx)
-	var status string
-	var at time.Time
+	status, at := race.Status, race.FinishedAt
 	switch {
 	case eng.State.Finished() && (race.Status == "in_progress" || race.Status == "timed_out"):
-		status, at = "finished", race.StartedAt.Add(time.Duration(*eng.State.FinishedMs)*time.Millisecond)
+		t := race.StartedAt.Add(time.Duration(*eng.State.FinishedMs) * time.Millisecond)
+		status, at = "finished", &t
 	case race.Status == "in_progress" && race.TimeLimitAt != nil && !now.Before(*race.TimeLimitAt):
-		status, at = "timed_out", *race.TimeLimitAt
-	default:
-		return nil
+		status, at = "timed_out", race.TimeLimitAt
 	}
-	if err := q.SetOutcome(ctx, store.SetOutcomeParams{ID: race.ID, Status: status, FinishedAt: &at}); err != nil {
-		return err
-	}
-	if status == "finished" {
-		f := leaderboard.Finished{RaceID: race.ID, MapID: race.MapID, MapVersion: race.MapVersion, TeamID: race.TeamID,
-			Racer: race.CreatedBy, MemberCount: racers, FinishedAt: at}
-		if err := leaderboard.Record(ctx, tx, f, doc, &eng.State); err != nil {
-			return fmt.Errorf("record leaderboard entry: %w", err)
+	if status != race.Status {
+		if err := q.SetOutcome(ctx, store.SetOutcomeParams{ID: race.ID, Status: status, FinishedAt: at}); err != nil {
+			return err
+		}
+		if race.TeamID != nil && race.Status == "in_progress" {
+			tq := teamstore.New(tx)
+			if err := tq.SetTeamStatus(ctx, teamstore.SetTeamStatusParams{ID: *race.TeamID, Status: "finished"}); err != nil {
+				return err
+			}
+			if err := tq.ResetReady(ctx, *race.TeamID); err != nil {
+				return err
+			}
 		}
 	}
-	if race.TeamID == nil || race.Status != "in_progress" {
+	if status != "finished" || at == nil {
 		return nil
 	}
-	tq := teamstore.New(tx)
-	if err := tq.SetTeamStatus(ctx, teamstore.SetTeamStatusParams{ID: *race.TeamID, Status: "finished"}); err != nil {
-		return err
+	if disqualified {
+		return leaderboard.Remove(ctx, tx, race.ID)
 	}
-	return tq.ResetReady(ctx, *race.TeamID)
+	f := leaderboard.Finished{RaceID: race.ID, MapID: race.MapID, MapVersion: race.MapVersion, TeamID: race.TeamID,
+		Racer: race.CreatedBy, MemberCount: racers, FinishedAt: *at}
+	if err := leaderboard.Record(ctx, tx, f, doc, &eng.State); err != nil {
+		return fmt.Errorf("record leaderboard entry: %w", err)
+	}
+	return nil
+}
+
+func nan(p *float64) float32 {
+	if p == nil {
+		return float32(math.NaN())
+	}
+	return float32(*p)
+}
+
+// storeTelemetry keeps the batch's breadcrumbs and motion segments; re-sent
+// samples are not stored twice. It returns how many of each were new.
+func storeTelemetry(ctx context.Context, q *store.Queries, raceID, user uuid.UUID, req Request) (crumbs, motion int, err error) {
+	if n := len(req.Breadcrumbs); n > 0 {
+		p := store.InsertBreadcrumbsParams{RaceID: raceID, UserID: user, T: make([]int64, n), Lat: make([]float64, n), Lng: make([]float64, n),
+			Acc: make([]float32, n), Alt: make([]float32, n), Spd: make([]float32, n), Hdg: make([]float32, n)}
+		for i, b := range req.Breadcrumbs {
+			p.T[i], p.Lat[i], p.Lng[i], p.Acc[i], p.Alt[i], p.Spd[i], p.Hdg[i] = b.TMs, b.Lat, b.Lng, float32(b.Acc), nan(b.Alt), nan(b.Spd), nan(b.Hdg)
+		}
+		added, err := q.InsertBreadcrumbs(ctx, p)
+		if err != nil {
+			return 0, 0, fmt.Errorf("store breadcrumbs: %w", err)
+		}
+		crumbs = int(added)
+	}
+	if n := len(req.Motion); n > 0 {
+		p := store.InsertMotionParams{RaceID: raceID, UserID: user, TStart: make([]int64, n), TEnd: make([]int64, n),
+			Activity: make([]string, n), Confidence: make([]string, n), Steps: make([]int32, n)}
+		for i, m := range req.Motion {
+			p.TStart[i], p.TEnd[i], p.Activity[i], p.Confidence[i], p.Steps[i] = m.StartMs, m.EndMs, m.Activity, m.Confidence, -1
+			if m.Steps != nil {
+				p.Steps[i] = int32(*m.Steps)
+			}
+		}
+		added, err := q.InsertMotion(ctx, p)
+		if err != nil {
+			return 0, 0, fmt.Errorf("store motion: %w", err)
+		}
+		motion = int(added)
+	}
+	return crumbs, motion, nil
+}
+
+// judgeMovement re-derives the racer's movement violations from all of their
+// stored telemetry, replaces their movement penalties in the race state, and
+// reports whether the race is now disqualified from the leaderboard.
+func judgeMovement(ctx context.Context, q *store.Queries, race racestore.Race, user uuid.UUID, eng *engine.Race, doc []byte) (bool, error) {
+	rules := movement.Rules(doc)
+	if len(rules) == 0 {
+		return race.Disqualified, nil
+	}
+	rows, err := q.Motion(ctx, store.MotionParams{RaceID: race.ID, UserID: user})
+	if err != nil {
+		return false, err
+	}
+	segs := make([]movement.Segment, len(rows))
+	for i, r := range rows {
+		segs[i] = movement.Segment{StartMs: r.TStartMs, EndMs: r.TEndMs, Activity: r.Activity, Confidence: r.Confidence}
+	}
+	var crumbs []movement.Crumb
+	if len(segs) > 0 {
+		cr, err := q.Breadcrumbs(ctx, store.BreadcrumbsParams{RaceID: race.ID, UserID: user})
+		if err != nil {
+			return false, err
+		}
+		for _, c := range cr {
+			crumbs = append(crumbs, movement.Crumb{TMs: c.TMs, Point: geo.Point{Lat: c.Lat, Lng: c.Lng}})
+		}
+	}
+	limit := eng.TimeLimitMs()
+	if eng.State.Finished() {
+		limit = *eng.State.FinishedMs
+	}
+	vs := movement.Evaluate(rules, segs, crumbs, limit)
+	if err := q.ClearViolations(ctx, store.ClearViolationsParams{RaceID: race.ID, UserID: user}); err != nil {
+		return false, err
+	}
+	var penalties []engine.Penalty
+	for _, v := range vs {
+		id := uuid.NewSHA1(race.ID, fmt.Appendf(nil, "violation/%s/%d/%d", user, v.Rule, v.StartMs))
+		if err := q.InsertViolation(ctx, store.InsertViolationParams{
+			ID: id, RaceID: race.ID, UserID: user, RuleIndex: int32(v.Rule), Activity: v.Activity, Action: v.Action,
+			StartedMs: v.StartMs, DurationSeconds: int32(v.DurationSeconds), PenaltySeconds: int32(v.PenaltySeconds),
+		}); err != nil {
+			return false, fmt.Errorf("store violation: %w", err)
+		}
+		penalties = append(penalties, engine.Penalty{Seconds: v.PenaltySeconds, AtMs: v.StartMs})
+	}
+	eng.State.SetMovementPenalties(user.String(), penalties)
+	disqualified, err := q.AnyDisqualifying(ctx, race.ID)
+	if err != nil {
+		return false, err
+	}
+	if disqualified != race.Disqualified {
+		err = q.SetDisqualified(ctx, store.SetDisqualifiedParams{ID: race.ID, Disqualified: disqualified})
+	}
+	return disqualified, err
 }
 
 // Seen records a live pin (realtime) as presence for team rules: the racer is

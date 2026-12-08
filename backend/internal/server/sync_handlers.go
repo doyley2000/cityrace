@@ -70,10 +70,22 @@ func (h *Handler) SyncRace(ctx context.Context, req *gen.SyncRequest, p gen.Sync
 		}
 		in.Events[i] = ev
 	}
-	for _, b := range req.Breadcrumbs {
-		if in.Latest == nil || int64(b.T) > in.Latest.MonotonicMs {
-			in.Latest = &racesync.Position{Point: geo.Point{Lat: b.Lat, Lng: b.Lng}, MonotonicMs: int64(b.T)}
+	optF := func(o gen.OptFloat64) *float64 {
+		if v, ok := o.Get(); ok {
+			return &v
 		}
+		return nil
+	}
+	for _, b := range req.Breadcrumbs {
+		in.Breadcrumbs = append(in.Breadcrumbs, racesync.Breadcrumb{TMs: int64(b.T), Lat: b.Lat, Lng: b.Lng, Acc: b.Acc,
+			Alt: optF(b.Alt), Spd: optF(b.Spd), Hdg: optF(b.Hdg)})
+	}
+	for _, m := range req.Motion {
+		seg := racesync.Motion{StartMs: int64(m.TStart), EndMs: int64(m.TEnd), Activity: string(m.Activity), Confidence: string(m.Confidence)}
+		if v, ok := m.Steps.Get(); ok {
+			seg.Steps = &v
+		}
+		in.Motion = append(in.Motion, seg)
 	}
 	id := uuid.UUID(p.RaceId)
 	before, beforeErr := h.deps.Races.Get(ctx, id, user)
@@ -93,7 +105,8 @@ func (h *Handler) SyncRace(ctx context.Context, req *gen.SyncRequest, p gen.Sync
 	out := &gen.SyncResponse{
 		AcceptedEventIds: make([]gen.UUID, len(res.Accepted)), DuplicateEventIds: make([]gen.UUID, len(res.Duplicate)),
 		Rejected: make([]gen.SyncResponseRejectedItem, len(res.Rejected)), Race: *raceOut(race),
-		SyncCursor: gen.NewOptString(strconv.FormatInt(res.Cursor, 10)),
+		SyncCursor:          gen.NewOptString(strconv.FormatInt(res.Cursor, 10)),
+		BreadcrumbsAccepted: gen.NewOptInt(res.Breadcrumbs), MotionAccepted: gen.NewOptInt(res.Motion),
 	}
 	out.Race.SyncCursor = out.SyncCursor
 	for i, e := range res.Accepted {

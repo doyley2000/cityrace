@@ -658,3 +658,19 @@ func (s *State) Splits() []Split {
 	}
 	return out
 }
+
+// MovementViolation is the penalty reason for movement policy violations.
+const MovementViolation = "movement_violation"
+
+// SetMovementPenalties replaces a racer's movement penalties. They come from
+// telemetry (internal/movement), not from events, and are re-derived as a
+// whole whenever more telemetry arrives.
+func (s *State) SetMovementPenalties(user string, ps []Penalty) {
+	s.Penalties = slices.DeleteFunc(s.Penalties, func(p Penalty) bool { return p.Reason == MovementViolation && p.User == user })
+	for _, p := range ps {
+		if p.Seconds > 0 {
+			p.Reason, p.User, p.StopID = MovementViolation, user, ""
+			s.Penalties = append(s.Penalties, p)
+		}
+	}
+}
