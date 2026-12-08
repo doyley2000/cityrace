@@ -30,6 +30,8 @@ jobs:
     container: swift:6.1
     steps:
       - uses: actions/checkout@v4
+      - name: SQLite headers (GRDB builds against the system SQLite on Linux)
+        run: apt-get update -q && apt-get install -y -q libsqlite3-dev
       - name: Format
         run: swift format lint --strict --recursive --configuration ios/.swift-format ios
       - name: Test
