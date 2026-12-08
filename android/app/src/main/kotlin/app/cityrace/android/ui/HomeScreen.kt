@@ -22,7 +22,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
             Text(text = stringResource(R.string.home_tagline), style = MaterialTheme.typography.bodyLarge)

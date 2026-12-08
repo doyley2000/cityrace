@@ -21,5 +21,5 @@ data class Problem(
     val code: String,
     val detail: String? = null,
     val instance: String? = null,
-    @SerialName("request_id") val requestId: String? = null,
+    @SerialName("request_id") val requestId: String? = null
 )

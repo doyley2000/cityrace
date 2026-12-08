@@ -12,9 +12,4 @@ interface LocationSource {
 }
 
 /** One position reading. [monotonicMs] is elapsed-realtime based, never wall-clock (ADR-0003). */
-data class LocationFix(
-    val lat: Double,
-    val lng: Double,
-    val accuracyM: Float,
-    val monotonicMs: Long,
-)
+data class LocationFix(val lat: Double, val lng: Double, val accuracyM: Float, val monotonicMs: Long)

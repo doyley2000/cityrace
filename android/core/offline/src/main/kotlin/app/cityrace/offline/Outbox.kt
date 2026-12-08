@@ -13,9 +13,4 @@ interface Outbox {
 }
 
 /** One recorded action. [payload] is the event's JSON exactly as it will be sent. */
-data class OutboxEvent(
-    val eventId: String,
-    val raceId: String,
-    val monotonicMs: Long,
-    val payload: String,
-)
+data class OutboxEvent(val eventId: String, val raceId: String, val monotonicMs: Long, val payload: String)
