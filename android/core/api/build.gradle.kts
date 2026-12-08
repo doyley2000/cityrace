@@ -1,4 +1,4 @@
-// DTOs for contracts/api.yaml. Pure Kotlin/JVM so it is unit-tested without an emulator.
+// DTOs and HTTP client for contracts/api.yaml. Pure Kotlin/JVM so it is unit-tested without an emulator.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -17,6 +17,9 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
+    api(libs.kotlinx.coroutines.core)
+    // HTTP: the usual Android choice; java.net.HttpURLConnection cannot send PATCH on the JVM.
+    api(libs.okhttp)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
