@@ -139,6 +139,40 @@ class RaceSessionTest {
     }
 
     @Test
+    fun `a route that reveals itself shows the stops to come, greyed, and a secret one does not`() = runBlocking {
+        // The seed route is secret: "next_only".
+        val secret = open().view
+        assertEquals(listOf(false, true, true, true), secret.stops.map { it.hidden })
+        assertFalse(RaceContent.parse(document).showsUpcoming)
+
+        // The same map with the schema's default, "reveal: all".
+        val open = "\"reveal\": \"next_only\""
+        assertTrue(open in document)
+        val revealed =
+            RaceSession.open(
+                raceId = "race-2",
+                me = "me",
+                users = listOf("me"),
+                document = document.replace(open, "\"reveal\": \"all\""),
+                stores = RaceStores(MemoryOutbox(), MemoryRaceStates(), MemoryBreadcrumbs(), MemoryMotion()),
+                clock = { now },
+                wallClock = { Instant.parse("2026-12-08T12:00:00Z") },
+                newId = { "event-${++ids}" }
+            ).state.value
+        assertTrue(revealed.stops.none { it.hidden })
+        assertEquals(4, revealed.pins.size)
+        assertEquals(listOf(StopState.VISIBLE, StopState.LOCKED, StopState.LOCKED, StopState.LOCKED), revealed.pins.map { it.state })
+        assertEquals("Angel of the Waters", revealed.pins.last().title)
+        assertEquals("#bdbdbd", RaceMap.color(revealed.pins.last()))
+        // Showing a stop does not open it: only the first can be played.
+        assertEquals("grand-central-clock", revealed.current!!.id)
+
+        // No route section at all means the defaults: linear, everything shown.
+        assertTrue(RaceContent.parse("""{"stops": []}""").showsUpcoming)
+        assertFalse(RaceContent.parse("""{"route": {"mode": "nonlinear"}, "stops": []}""").showsUpcoming)
+    }
+
+    @Test
     fun `what the phone says the racer is doing is kept as motion segments until the race ends`() = runBlocking {
         val session = open()
         assertTrue(session.view.recordsMotion)

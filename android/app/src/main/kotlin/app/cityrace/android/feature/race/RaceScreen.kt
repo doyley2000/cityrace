@@ -136,7 +136,7 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
             val open = stop.state == StopState.VISIBLE || stop.state == StopState.UNLOCKED
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (stop.state == StopState.LOCKED) "Locked stop" else stop.title,
+                    text = if (stop.hidden) "Locked stop" else stop.title,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f)
                 )

@@ -424,7 +424,15 @@ class RaceSession private constructor(
         mutable.value =
             RaceView(
                 title = content.title,
-                stops = state.stops.map { StopLine(it.stopId, content.stop(it.stopId)?.title ?: it.stopId, it.state, it.penaltySeconds) },
+                stops = state.stops.map {
+                    StopLine(
+                        it.stopId,
+                        content.stop(it.stopId)?.title ?: it.stopId,
+                        it.state,
+                        it.penaltySeconds,
+                        hidden = it.state == StopState.LOCKED && !content.showsUpcoming
+                    )
+                },
                 current = current,
                 penaltySeconds = state.penaltySeconds,
                 bonusSeconds = state.bonusSeconds,
@@ -452,7 +460,7 @@ class RaceSession private constructor(
 
     private fun pins(current: String?): List<StopPin> {
         val defaultRadius = def.rules.verification.geofenceRadiusM ?: DEFAULT_RADIUS
-        return race.state.stops.filter { it.state != StopState.LOCKED }.mapNotNull { st ->
+        return race.state.stops.filter { it.state != StopState.LOCKED || content.showsUpcoming }.mapNotNull { st ->
             val stop = def.stops.firstOrNull { it.id == st.stopId } ?: return@mapNotNull null
             StopPin(
                 id = st.stopId,

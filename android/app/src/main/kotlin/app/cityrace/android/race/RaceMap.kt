@@ -132,6 +132,7 @@ object RaceMap {
     fun color(pin: StopPin): String = when {
         pin.state == StopState.COMPLETED -> "#2e7d32"
         pin.state == StopState.SKIPPED -> "#757575"
+        pin.state == StopState.LOCKED -> "#bdbdbd" // still to come: greyed
         pin.current -> "#1565c0"
         else -> "#ef6c00"
     }
