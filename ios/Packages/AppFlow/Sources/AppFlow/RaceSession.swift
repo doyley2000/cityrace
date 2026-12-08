@@ -487,7 +487,7 @@ public actor RaceSession {
                 lng: stop.location.lng,
                 state: progress.state,
                 current: progress.stopID == current,
-                radiusM: stop.geofence.radiusM ?? defaultRadius)
+                radiusM: stop.geofence.shape == "polygon" ? 0 : stop.geofence.radiusM ?? defaultRadius)
         }
     }
 

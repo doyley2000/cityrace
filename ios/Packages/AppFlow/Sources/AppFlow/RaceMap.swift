@@ -11,7 +11,7 @@ public struct StopPin: Sendable, Equatable, Identifiable {
     public let state: StopState
     /// The stop in play.
     public let current: Bool
-    /// Meters around the stop inside which it unlocks.
+    /// Meters around the stop inside which it unlocks; 0 when the area is not a circle.
     public let radiusM: Double
 
     public init(

@@ -16,7 +16,7 @@ struct RaceMapView: View {
         Map(position: $camera) {
             UserAnnotation()
             // Where the stop in play unlocks.
-            ForEach(pins.filter(\.current)) { pin in
+            ForEach(pins.filter { $0.current && $0.radiusM > 0 }) { pin in
                 MapCircle(center: Self.coordinate(pin.lat, pin.lng), radius: pin.radiusM)
                     .foregroundStyle(Color.accentColor.opacity(0.15))
                     .stroke(Color.accentColor, lineWidth: 1)
