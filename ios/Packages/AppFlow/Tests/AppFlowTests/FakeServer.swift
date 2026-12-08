@@ -26,6 +26,10 @@ actor FakeServer: HTTPTransport {
     var raceVersion = 3
     var raceStartedAt: String?
     var log: [String] = []
+    /// The query of every leaderboard request, in order.
+    var queries: [[String: String]] = []
+    /// The division the result of the race is in.
+    var division = "solo"
     /// Makes every request fail the way a tunnel does.
     var offline = false
     /// Answers the next request for this "METHOD /path" with this status and problem code instead.
@@ -149,6 +153,25 @@ actor FakeServer: HTTPTransport {
         case "POST /v1/races/race-1/abandon":
             raceStatus = "abandoned"
             return ok(raceJSON(teamID: nil))
+        case "GET /v1/races/race-1/result":
+            guard raceStatus == "finished" else {
+                return problem(409, "race_not_finished", "the race has not finished yet")
+            }
+            return ok(
+                #"{"race":\#(raceJSON(teamID: nil)),"rank":2,"division":"\#(division)","#
+                    + #""splits":[{"stop_id":"stop-1","elapsed_seconds":100,"split_seconds":100}]}"#)
+        case "GET /v1/maps/midtown/leaderboard":
+            var query: [String: String] = [:]
+            for item in URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
+                query[item.name] = item.value
+            }
+            queries.append(query)
+            let row =
+                #"{"rank":1,"race_id":"race-9","name":"Fastest","adjusted_elapsed_seconds":900,"#
+                + #""finished_at":"2026-12-08T12:00:00Z"}"#
+            return ok(
+                #"{"map_id":"midtown","version":\#(query["version"] ?? "0"),"division":"\#(query["division"] ?? "")","#
+                    + #""period":"\#(query["period"] ?? "")","total_entries":1,"entries":[\#(row)]}"#)
         default:
             if path.hasPrefix("/v1/maps/midtown/versions/"), let version = Int(request.url.pathComponents[5]) {
                 return ok(bundleJSON(version: version))

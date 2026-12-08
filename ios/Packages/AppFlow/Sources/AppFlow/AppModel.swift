@@ -275,9 +275,95 @@ public final class AppModel {
         state.screen = .racing(racing)
     }
 
+    // MARK: After the race
+
+    /// Shows what the server made of the finished race: rank, times and splits. The server only has a
+    /// result once the finish has reached it, so until then the race screen stays and keeps sending.
+    public func showResult() async {
+        await attempt {
+            guard case .racing(let racing) = self.state.screen else { return }
+            let result: RaceResult
+            do {
+                result = try await self.client.result(racing.raceID)
+            } catch APIError.problem(let problem) where problem.code == "race_not_finished" {
+                self.state.error = "The server has not confirmed your finish yet. Try again in a moment."
+                return
+            }
+            let titles = await self.stopTitles(racing)
+            self.state.screen = .results(Results(race: racing, result: result, stopTitles: titles))
+        }
+    }
+
+    private func stopTitles(_ race: Racing) async -> [String: String] {
+        guard let document = (try? await bundles.document(mapID: race.mapID, version: race.mapVersion)) ?? nil,
+            let content = try? RaceContent.parse(document)
+        else { return [:] }
+        return Dictionary(content.stops.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Opens the leaderboard of the map on screen: from its detail page, or from a result (in the
+    /// division it was raced in).
+    public func openLeaderboard() async {
+        switch state.screen {
+        case .mapDetail(let map):
+            state.screen = .leaderboard(
+                Board(mapID: map.mapID, mapTitle: map.title, version: map.version, origin: .map(map)))
+        case .results(let results):
+            state.screen = .leaderboard(
+                Board(
+                    mapID: results.race.mapID,
+                    mapTitle: results.race.mapTitle,
+                    version: results.race.mapVersion,
+                    division: results.result.division ?? "solo",
+                    origin: .result(results)
+                )
+            )
+        default:
+            return
+        }
+        state.error = nil
+        await loadLeaderboard()
+    }
+
+    /// Switches the leaderboard on screen to another `division` or `period` and loads it.
+    public func showLeaderboard(division: String? = nil, period: String? = nil) async {
+        guard case .leaderboard(var board) = state.screen else { return }
+        board.division = division ?? board.division
+        board.period = period ?? board.period
+        board.page = nil
+        state.screen = .leaderboard(board)
+        await loadLeaderboard()
+    }
+
+    private func loadLeaderboard() async {
+        await attempt {
+            guard case .leaderboard(var wanted) = self.state.screen else { return }
+            let page = try await self.client.leaderboard(
+                mapID: wanted.mapID, version: wanted.version, division: wanted.division, period: wanted.period,
+                limit: 50)
+            // The racer may have switched division or period while this one was loading.
+            guard self.state.screen == .leaderboard(wanted) else { return }
+            wanted.page = page
+            self.state.screen = .leaderboard(wanted)
+        }
+    }
+
+    /// Back from the leaderboard to where it was opened from.
+    public func closeLeaderboard() {
+        guard case .leaderboard(let board) = state.screen else { return }
+        switch board.origin {
+        case .map(let map): state.screen = .mapDetail(map)
+        case .result(let results): state.screen = .results(results)
+        }
+        state.error = nil
+    }
+
     /// The race is over (finished, timed out or closed by the server): back to the catalogue.
     public func closeRace() async {
-        guard case .racing = state.screen else { return }
+        switch state.screen {
+        case .racing, .results: break
+        default: return
+        }
         activeRace.save(nil)
         state.screen = .catalogue(maps: [], loaded: false)
         state.error = nil

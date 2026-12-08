@@ -34,6 +34,10 @@ struct RootView: View {
             LobbyView(model: model, location: location, lobby: lobby)
         case .racing(let racing):
             RaceView(model: model, runner: runner, racing: racing)
+        case .results(let results):
+            ResultsView(model: model, results: results)
+        case .leaderboard(let board):
+            LeaderboardView(model: model, board: board)
         }
     }
 }

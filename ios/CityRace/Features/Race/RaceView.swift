@@ -71,9 +71,12 @@ struct RaceView: View {
         ErrorLine(state: model.state)
 
         if let finish = display.finish {
-            FinishView(finish: finish) {
-                Task { await model.closeRace() }
-            }
+            FinishView(
+                finish: finish,
+                busy: model.state.busy,
+                onResult: { Task { await model.showResult() } },
+                onDone: { Task { await model.closeRace() } }
+            )
         } else if display.closed {
             EndedView(text: "This race has been ended.") {
                 Task { await model.closeRace() }
@@ -324,6 +327,8 @@ private struct RouteRow: View {
 
 private struct FinishView: View {
     let finish: Finish
+    let busy: Bool
+    let onResult: () -> Void
     let onDone: () -> Void
 
     var body: some View {
@@ -342,12 +347,14 @@ private struct FinishView: View {
             Text("The server confirms the final time when everything has been sent.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Button(action: onDone) {
-                Text("Done")
+            Button(action: onResult) {
+                Text("See the result")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+            .disabled(busy)
+            Button("Back to the races", action: onDone)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
