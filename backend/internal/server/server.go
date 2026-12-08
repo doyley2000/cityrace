@@ -20,6 +20,8 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/bundles"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
+	"github.com/doyley2000/cityrace/backend/internal/races"
+	"github.com/doyley2000/cityrace/backend/internal/teams"
 )
 
 // Pinger is satisfied by *pgxpool.Pool; kept as an interface so handlers test without a DB.
@@ -40,6 +42,8 @@ type Deps struct {
 	Maps    *maps.Service    // admin map authoring (B3)
 	Assets  *assets.Service  // admin asset uploads (B3)
 	Bundles *bundles.Service // offline race bundles (B3)
+	Teams   *teams.Service   // team lobbies (B4)
+	Races   *races.Service   // race lifecycle (B4)
 }
 
 // New returns the root HTTP handler.

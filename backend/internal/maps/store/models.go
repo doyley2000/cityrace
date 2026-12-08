@@ -26,6 +26,14 @@ type AssetUpload struct {
 	CompletedAt    *time.Time
 }
 
+type IdempotencyKey struct {
+	UserID     uuid.UUID
+	Key        uuid.UUID
+	Operation  string
+	ResourceID uuid.UUID
+	CreatedAt  time.Time
+}
+
 type Map struct {
 	ID                string
 	Title             string
@@ -57,6 +65,25 @@ type MapVersion struct {
 	Start          interface{}
 }
 
+type Race struct {
+	ID          uuid.UUID
+	MapID       string
+	MapVersion  int32
+	TeamID      *uuid.UUID
+	CreatedBy   uuid.UUID
+	Status      string
+	StartedAt   *time.Time
+	FinishedAt  *time.Time
+	TimeLimitAt *time.Time
+	State       []byte
+	CreatedAt   time.Time
+}
+
+type RaceParticipant struct {
+	RaceID uuid.UUID
+	UserID uuid.UUID
+}
+
 type RefreshToken struct {
 	ID        uuid.UUID
 	FamilyID  uuid.UUID
@@ -67,6 +94,25 @@ type RefreshToken struct {
 	ExpiresAt time.Time
 	UsedAt    *time.Time
 	RevokedAt *time.Time
+}
+
+type Team struct {
+	ID         uuid.UUID
+	MapID      string
+	Name       string
+	InviteCode string
+	Status     string
+	MaxSize    int32
+	CreatedAt  time.Time
+}
+
+type TeamMember struct {
+	TeamID            uuid.UUID
+	UserID            uuid.UUID
+	Role              string
+	Ready             bool
+	ReadyBundleSha256 *string
+	JoinedAt          time.Time
 }
 
 type User struct {

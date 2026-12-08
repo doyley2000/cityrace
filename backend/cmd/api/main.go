@@ -20,7 +20,9 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/platform/db"
 	"github.com/doyley2000/cityrace/backend/internal/platform/logging"
 	"github.com/doyley2000/cityrace/backend/internal/platform/s3"
+	"github.com/doyley2000/cityrace/backend/internal/races"
 	"github.com/doyley2000/cityrace/backend/internal/server"
+	"github.com/doyley2000/cityrace/backend/internal/teams"
 )
 
 // version is set at build time: -ldflags "-X main.version=$(git describe)".
@@ -77,6 +79,8 @@ func run() error {
 		Maps:     maps.NewService(pool, validator, assetSvc),
 		Assets:   assetSvc,
 		Bundles:  bundles.NewService(pool, assetSvc.Bucket()),
+		Teams:    teams.NewService(pool),
+		Races:    races.NewService(pool),
 	})
 	if err != nil {
 		return err

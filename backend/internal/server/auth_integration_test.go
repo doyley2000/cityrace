@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/bundles"
@@ -20,6 +22,8 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/db/dbtest"
 	"github.com/doyley2000/cityrace/backend/internal/platform/s3/s3test"
+	"github.com/doyley2000/cityrace/backend/internal/races"
+	"github.com/doyley2000/cityrace/backend/internal/teams"
 )
 
 // fakeVerifier accepts the token "good:<subject>" and rejects everything else.
@@ -38,11 +42,14 @@ type authHarness struct {
 	t      *testing.T
 	h      http.Handler
 	assets *assets.Service
+	races  *races.Service
+	pool   *pgxpool.Pool
 }
 
 func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 	pool := dbtest.Pool(t)
 	as := assets.NewService(pool, s3test.Require(t))
+	rs := races.NewService(pool)
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	v, err := mapdef.New()
 	if err != nil {
@@ -56,11 +63,13 @@ func newAuthHarness(t *testing.T, devLogin bool) *authHarness {
 		Maps:     maps.NewService(pool, v, as),
 		Assets:   as,
 		Bundles:  bundles.NewService(pool, as.Bucket()),
+		Teams:    teams.NewService(pool),
+		Races:    rs,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &authHarness{t: t, h: h, assets: as}
+	return &authHarness{t: t, h: h, assets: as, races: rs, pool: pool}
 }
 
 // do sends a request, checks it against the contract and decodes the JSON body.

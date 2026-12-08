@@ -57,3 +57,19 @@ func NotFound(w http.ResponseWriter, r *http.Request) {
 func MethodNotAllowed(w http.ResponseWriter, r *http.Request) {
 	WriteProblem(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "")
 }
+
+// Error is a domain failure with the status and stable code its problem response
+// carries. Domain packages return it; handlers turn it into the operation's typed
+// problem. Anything that is not an *Error is an internal error (500, not leaked).
+type Error struct {
+	Status int
+	Code   string
+	Detail string
+}
+
+func (e *Error) Error() string { return e.Code + ": " + e.Detail }
+
+// E builds an *Error.
+func E(status int, code, detail string) *Error {
+	return &Error{Status: status, Code: code, Detail: detail}
+}

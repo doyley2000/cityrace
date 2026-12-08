@@ -177,6 +177,21 @@ func localized(t map[string]string, locale string) string {
 // openNow reports whether a new race may start at now: inside opens_at/closes_at
 // and, when set, the daily local_hours window in the map's timezone (a window
 // whose end is before its start runs past midnight). No availability = open.
+// OpenNow reports whether a version document's availability window allows a
+// new race to start at now.
+func OpenNow(doc []byte, now time.Time) bool {
+	var d struct {
+		Map struct {
+			Timezone     string        `json:"timezone"`
+			Availability *availability `json:"availability"`
+		} `json:"map"`
+	}
+	if json.Unmarshal(doc, &d) != nil {
+		return false
+	}
+	return openNow(d.Map.Availability, d.Map.Timezone, now)
+}
+
 func openNow(a *availability, tz string, now time.Time) bool {
 	if a == nil {
 		return true
