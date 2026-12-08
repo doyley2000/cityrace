@@ -39,3 +39,19 @@ UPDATE race_participants SET last_seen_at = $2 WHERE race_id = $1;
 -- name: ListViolations :many
 SELECT id, user_id, activity, action, started_ms, duration_seconds, penalty_seconds
 FROM race_violations WHERE race_id = $1 ORDER BY started_ms, id;
+
+-- name: ListOverdueRaces :many
+-- Races of a racer that are still marked in progress although their time limit has passed.
+SELECT r.id FROM races r
+WHERE r.status = 'in_progress' AND r.time_limit_at <= @now
+  AND (r.created_by = @user_id OR EXISTS (SELECT 1 FROM race_participants p WHERE p.race_id = r.id AND p.user_id = @user_id));
+
+-- name: ListRacesOfUser :many
+-- A racer's history, newest first. The cursor is the id of the last race of the page before.
+SELECT r.* FROM races r
+WHERE (r.created_by = @user_id OR EXISTS (SELECT 1 FROM race_participants p WHERE p.race_id = r.id AND p.user_id = @user_id))
+  AND (sqlc.narg('status')::text IS NULL OR r.status = sqlc.narg('status'))
+  AND (sqlc.narg('after')::uuid IS NULL
+       OR (r.created_at, r.id) < (SELECT c.created_at, c.id FROM races c WHERE c.id = sqlc.narg('after')))
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT @lim;
