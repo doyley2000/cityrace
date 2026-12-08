@@ -94,7 +94,7 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
         }
 
         // This screen is redrawn with every clock tick, which keeps "2 min ago" moving.
-        TeamSection(team, now = Instant.now())
+        TeamSection(team, now = Instant.now(), onSharing = actions::setSharing)
 
         Text(text = "Route", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         for (stop in race.stops) {

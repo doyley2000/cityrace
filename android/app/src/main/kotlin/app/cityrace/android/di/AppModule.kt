@@ -5,6 +5,7 @@ import android.os.SystemClock
 import app.cityrace.android.BuildConfig
 import app.cityrace.android.data.DeviceIdentity
 import app.cityrace.android.data.PrefsActiveRaceStore
+import app.cityrace.android.data.PrefsSharingChoice
 import app.cityrace.android.data.PrefsTokenStore
 import app.cityrace.android.flow.ActiveRaceStore
 import app.cityrace.android.flow.AppController
@@ -109,7 +110,7 @@ object AppModule {
         photos = photos,
         retryLater = { raceId -> SyncWorker.schedule(context, raceId) },
         monotonicMs = SystemClock::elapsedRealtime,
-        teamLink = TeamLink(api, OkHttpRealtimeConnector(), { device.info() })
+        teamLink = TeamLink(api, OkHttpRealtimeConnector(), { device.info() }, choice = PrefsSharingChoice(context))
     )
 
     @Provides

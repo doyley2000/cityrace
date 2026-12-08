@@ -139,6 +139,10 @@ object RealtimeCodec {
     fun pinUpdate(id: String, at: Timestamp, pin: Pin): String =
         envelope("pin.update", id, at, CityRaceJson.encodeToJsonElement(pin) as JsonObject)
 
+    /** The racer's privacy switch: [paused] stops their position reaching the team. */
+    fun pinPause(id: String, at: Timestamp, paused: Boolean): String =
+        envelope("pin.pause", id, at, buildJsonObject { put("paused", paused) })
+
     fun ping(id: String, at: Timestamp): String = envelope("ping", id, at, JsonObject(emptyMap()))
 
     private fun envelope(type: String, id: String, at: Timestamp, payload: JsonObject): String = buildJsonObject {

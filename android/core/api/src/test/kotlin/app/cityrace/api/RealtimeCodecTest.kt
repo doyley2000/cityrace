@@ -82,5 +82,9 @@ class RealtimeCodecTest {
             RealtimeCodec.pinUpdate(id, at, pin)
         )
         assertEquals("""{"v":1,"type":"ping","id":"$id","ts":"2026-12-08T12:00:00Z","payload":{}}""", RealtimeCodec.ping(id, at))
+        assertEquals(
+            """{"v":1,"type":"pin.pause","id":"$id","ts":"2026-12-08T12:00:00Z","payload":{"paused":true}}""",
+            RealtimeCodec.pinPause(id, at, true)
+        )
     }
 }
