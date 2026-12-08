@@ -25,7 +25,7 @@ data class RaceView(
     val unsynced: Int = 0,
     /** A sentence about the last action. */
     val message: String? = null,
-    /** The stops the map shows: every one that is not locked any more. */
+    /** The stops the map shows: every one that is not locked any more, and the locked ones too when the route reveals them. */
     val pins: List<StopPin> = emptyList(),
     /** Where the racer was last seen, for the map. */
     val position: Position? = null,
@@ -38,7 +38,14 @@ data class RaceView(
 /** The completion cards of a stop the racer has just completed. */
 data class Reward(val stopId: String, val title: String, val cards: List<StoryCard>)
 
-data class StopLine(val id: String, val title: String, val state: StopState, val penaltySeconds: Int)
+data class StopLine(
+    val id: String,
+    val title: String,
+    val state: StopState,
+    val penaltySeconds: Int,
+    /** A locked stop the map keeps secret until the racer gets to it. */
+    val hidden: Boolean = false
+)
 
 data class CurrentStop(
     val id: String,

@@ -71,7 +71,9 @@ data class RaceContent(
     val breadcrumbIntervalSeconds: Int,
     val breadcrumbMinDistanceM: Double,
     /** The map wants the phone's motion activity recorded, for its movement rules. */
-    val recordMotion: Boolean = true
+    val recordMotion: Boolean = true,
+    /** A linear route with `reveal: all` (the default): the stops still to come are shown, greyed. */
+    val showsUpcoming: Boolean = false
 ) {
     fun stop(id: String): StopContent? = stops.firstOrNull { it.id == id }
 
@@ -89,6 +91,7 @@ data class RaceContent(
             val dwell = verification?.int("dwell_seconds") ?: 0
             val lookback = verification?.obj("manual_checkin")?.int("lookback_seconds") ?: 120
             val telemetry = rules?.obj("telemetry")
+            val route = root.obj("route")
             val assets = root.list("assets").mapNotNull { asset -> asset.string("id")?.let { it to asset } }.toMap()
             return RaceContent(
                 title = map?.get("title").text(locale) ?: "",
@@ -98,7 +101,8 @@ data class RaceContent(
                 },
                 breadcrumbIntervalSeconds = telemetry?.int("breadcrumb_interval_seconds") ?: 10,
                 breadcrumbMinDistanceM = telemetry?.double("breadcrumb_min_distance_m") ?: 15.0,
-                recordMotion = (telemetry?.get("record_motion_activity") as? JsonPrimitive)?.booleanOrNull ?: true
+                recordMotion = (telemetry?.get("record_motion_activity") as? JsonPrimitive)?.booleanOrNull ?: true,
+                showsUpcoming = route?.string("mode") != "nonlinear" && (route?.string("reveal") ?: "all") == "all"
             )
         }
 
