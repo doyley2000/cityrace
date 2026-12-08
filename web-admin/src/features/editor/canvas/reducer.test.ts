@@ -239,3 +239,14 @@ describe('editorReducer', () => {
     expect(validateMap(s.doc)).toEqual([])
   })
 })
+
+describe('content edits', () => {
+  it('applies a draft edit and marks the draft unsaved only when it changes something', () => {
+    const start = initialState({ stops: [{ id: 'stop-1' }] })
+    const same = editorReducer(start, { type: 'edit', edit: (d) => d })
+    expect(same).toBe(start)
+    const next = editorReducer(start, { type: 'edit', edit: (d) => ({ ...d, assets: [] }) })
+    expect(next.doc.assets).toEqual([])
+    expect(next.dirty).toBe(true)
+  })
+})
