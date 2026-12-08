@@ -111,6 +111,11 @@ class AppViewModel @Inject constructor(
 
     fun setSharing(on: Boolean) = launchRace { runner.setSharing(on) }
 
+    fun dismissReward() = launchRace { runner.dismissReward() }
+
+    /** The file of a picture or an audio of the map in play, or null when it is not on this device. */
+    suspend fun assetFile(assetId: String): File? = runner.assetFile(assetId)
+
     /** Where the camera should write the photo for the stop in play, with the id that names it. */
     fun newPhoto(): Pair<String, File>? = runner.newPhoto()
 

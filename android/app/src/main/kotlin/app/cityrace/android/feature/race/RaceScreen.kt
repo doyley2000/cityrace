@@ -100,6 +100,16 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
             RaceMapView(race.pins, RaceMap.teammates(team, Instant.now()), race.position)
         }
 
+        race.reward?.let { reward ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(text = "${reward.title}: done", style = MaterialTheme.typography.titleMedium)
+                    StoryCards(reward.cards, actions::assetFile)
+                    TextButton(onClick = actions::dismissReward) { Text("Put away") }
+                }
+            }
+        }
+
         val finish = race.finish
         val current = race.current
         when {
@@ -170,6 +180,7 @@ private fun StopCard(stop: CurrentStop, race: RaceView, actions: AppViewModel, o
                     }
                 }
             } else {
+                if (stop.arrival.isNotEmpty()) StoryCards(stop.arrival, actions::assetFile)
                 Challenge(challenge, stop.id, actions)
             }
             for (hint in stop.hints) {

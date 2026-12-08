@@ -201,6 +201,81 @@ class RaceSessionTest {
     }
 
     @Test
+    fun `a stop tells its story on arrival and gives its reward when it is done`() = runBlocking {
+        val session = open()
+        // Nothing of the story is shown on the way there.
+        assertTrue(session.view.current!!.arrival.isEmpty())
+        assertNull(session.view.reward)
+
+        session.arrive(clock)
+        val audio = session.view.current!!.arrival.single()
+        assertEquals(StoryCard.AUDIO, audio.type)
+        assertEquals("Listen: a ceiling full of backwards stars", audio.heading)
+        assertEquals("audio-grand-central-intro", audio.assetId)
+        assertEquals("audio/mp4", audio.mimeType)
+        assertTrue(audio.description!!.startsWith("Welcome to Grand Central Terminal"))
+        assertFalse(audio.autoplay)
+
+        // A wrong answer earns nothing; the right one brings the stop's completion cards.
+        session.answer(text = "five")
+        assertNull(session.view.reward)
+        now += 1_000
+        session.answer(text = "4")
+        val reward = session.view.reward!!
+        assertEquals("grand-central-clock", reward.stopId)
+        assertEquals(StoryCard.TEXT, reward.cards.single().type)
+        assertTrue(reward.cards.single().body!!.startsWith("Each face is made of opal"))
+        // It stays while the racer walks on, and survives nothing else: a reopened race shows none.
+        now += 1_000
+        session.onPosition(at(40.7530, -73.9790))
+        assertEquals(reward, session.view.reward)
+        assertNull(open().view.reward)
+
+        // Arriving at the next stop puts its story in the place of the last reward.
+        session.arrive(lions)
+        assertNull(session.view.reward)
+        assertEquals("Guardians of the stacks", session.view.current!!.arrival.single().heading)
+
+        // The racer can also put a reward away.
+        now += 1_000
+        session.answer(choiceId = "patience-fortitude")
+        assertEquals("nypl-lions", session.view.reward!!.stopId)
+        session.dismissReward()
+        assertNull(session.view.reward)
+
+        // A skipped stop gives nothing.
+        now += 1_000
+        session.skip()
+        assertNull(session.view.reward)
+    }
+
+    @Test
+    fun `cards this build cannot show are left out`() {
+        val content = RaceContent.parse(
+            """
+            {"map": {"default_locale": "en-US"},
+             "assets": [{"id": "pic", "kind": "image", "mime_type": "image/jpeg", "alt_text": {"en-US": "A lion."}}],
+             "stops": [{"id": "s1", "title": "One", "challenge": {"type": "photo"},
+               "arrival_cards": [
+                 {"type": "image", "asset_id": "pic", "caption": {"en-US": "Patience"}},
+                 {"type": "hologram", "asset_id": "pic"},
+                 {"type": "text"},
+                 {"type": "audio", "asset_id": "gone", "autoplay": true}
+               ]}]}
+            """.trimIndent()
+        )
+        assertEquals(
+            listOf(
+                StoryCard(StoryCard.IMAGE, null, "Patience", "pic", "image/jpeg", "A lion."),
+                // An asset the bundle does not list still makes a card; it just has no file to show.
+                StoryCard(StoryCard.AUDIO, null, null, "gone", null, null, autoplay = true)
+            ),
+            content.stops.single().arrival
+        )
+        assertTrue(content.stops.single().completion.isEmpty())
+    }
+
+    @Test
     fun `running out of attempts leaves only the skip`() = runBlocking {
         val session = open()
         session.arrive(clock)
