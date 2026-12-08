@@ -36,3 +36,22 @@ jobs:
       - run: npm run lint
       - run: npm test -- --run
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-admin/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The API is faked in the browser here. `E2E_API=real npm run e2e` runs the same test
+      # against a running backend.
+      - run: npm run e2e
