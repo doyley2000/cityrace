@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 
@@ -54,6 +55,7 @@ type Deps struct {
 	Media       *media.Service       // race photo uploads (B6)
 	Realtime    *realtime.Hub        // live pins and team notifications (B8); nil disables
 	PublicURL   string               // base URL clients use, for the realtime ticket URL
+	WebAdmin    fs.FS                // built Web Admin served on every non-API path (B9); nil disables
 }
 
 // maxBodyBytes caps a request body after decompression. The largest request is
@@ -66,8 +68,14 @@ func New(d Deps) (http.Handler, error) {
 	if d.Auth != nil {
 		signer = d.Auth.Signer()
 	}
+	// Paths the API does not know are the Web Admin's when it is bundled, so both
+	// share one origin and the admin needs no CORS.
+	notFound := httpx.NotFound
+	if d.WebAdmin != nil {
+		notFound = httpx.SPA(d.WebAdmin).ServeHTTP
+	}
 	api, err := gen.NewServer(&Handler{deps: d}, bearerAuth{signer: signer},
-		gen.WithNotFound(httpx.NotFound),
+		gen.WithNotFound(notFound),
 		gen.WithMethodNotAllowed(func(w http.ResponseWriter, r *http.Request, _ string) {
 			httpx.MethodNotAllowed(w, r)
 		}),

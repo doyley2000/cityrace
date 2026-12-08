@@ -337,6 +337,56 @@ func (q *Queries) Presence(ctx context.Context, raceID uuid.UUID) ([]PresenceRow
 	return items, nil
 }
 
+const purgeBreadcrumbs = `-- name: PurgeBreadcrumbs :execrows
+DELETE FROM race_breadcrumbs b
+USING races r, map_versions v
+WHERE b.race_id = r.id AND v.map_id = r.map_id AND v.version = r.map_version
+  AND COALESCE(r.finished_at, r.time_limit_at, r.started_at, r.created_at)
+      + make_interval(days => COALESCE((v.document #>> '{rules,telemetry,retain_days}')::int, 90)) < $1::timestamptz
+`
+
+// Telemetry is kept for rules.telemetry.retain_days (schema default 90) after the race ended.
+func (q *Queries) PurgeBreadcrumbs(ctx context.Context, now time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeBreadcrumbs, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeLastLocations = `-- name: PurgeLastLocations :execrows
+UPDATE race_participants p SET last_location = NULL, last_location_at = NULL
+FROM races r, map_versions v
+WHERE p.race_id = r.id AND v.map_id = r.map_id AND v.version = r.map_version AND p.last_location IS NOT NULL
+  AND COALESCE(r.finished_at, r.time_limit_at, r.started_at, r.created_at)
+      + make_interval(days => COALESCE((v.document #>> '{rules,telemetry,retain_days}')::int, 90)) < $1::timestamptz
+`
+
+// The last live-pin position goes with the breadcrumbs.
+func (q *Queries) PurgeLastLocations(ctx context.Context, now time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeLastLocations, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeMotion = `-- name: PurgeMotion :execrows
+DELETE FROM race_motion m
+USING races r, map_versions v
+WHERE m.race_id = r.id AND v.map_id = r.map_id AND v.version = r.map_version
+  AND COALESCE(r.finished_at, r.time_limit_at, r.started_at, r.created_at)
+      + make_interval(days => COALESCE((v.document #>> '{rules,telemetry,retain_days}')::int, 90)) < $1::timestamptz
+`
+
+func (q *Queries) PurgeMotion(ctx context.Context, now time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeMotion, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const saveState = `-- name: SaveState :exec
 UPDATE races SET state = $2 WHERE id = $1
 `

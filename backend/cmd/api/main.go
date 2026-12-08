@@ -1,13 +1,19 @@
-// Command api runs the CityRace HTTP (and, from B8, WebSocket) server.
+// Command api runs the CityRace HTTP and WebSocket server.
+//
+//	api          serve (migrations are applied first)
+//	api migrate  apply pending migrations and exit (the deploy release step)
 package main
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -58,6 +64,13 @@ func run() error {
 	if err := db.Migrate(ctx, pool); err != nil {
 		return err
 	}
+	if len(os.Args) > 1 {
+		if os.Args[1] != "migrate" {
+			return fmt.Errorf("unknown command %q (want no command, or migrate)", os.Args[1])
+		}
+		log.Info("migrations applied")
+		return nil
+	}
 
 	key, ephemeral, err := auth.LoadOrGenerateKey(cfg.JWTPrivateKeyFile, cfg.Env == "local")
 	if err != nil {
@@ -75,6 +88,13 @@ func run() error {
 
 	assetSvc := assets.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketAssets))
 	raceSvc, syncSvc := races.NewService(pool), racesync.NewService(pool)
+	var webAdmin fs.FS
+	if cfg.WebAdminDir != "" {
+		if _, err := os.Stat(filepath.Join(cfg.WebAdminDir, "index.html")); err != nil {
+			return fmt.Errorf("WEB_ADMIN_DIR: %w", err)
+		}
+		webAdmin = os.DirFS(cfg.WebAdminDir)
+	}
 	handler, err := server.New(server.Deps{
 		Log: log, DB: pool, Version: version,
 		Auth:        authSvc,
@@ -91,6 +111,7 @@ func run() error {
 		Media:       media.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketMedia), raceSvc),
 		Realtime:    realtime.NewHub(raceSvc, syncSvc),
 		PublicURL:   cfg.PublicURL,
+		WebAdmin:    webAdmin,
 	})
 	if err != nil {
 		return err
@@ -103,6 +124,8 @@ func run() error {
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+
+	go purgeTelemetry(ctx, log, syncSvc)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -123,4 +146,27 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// purgeInterval is how often expired telemetry is deleted. Retention is counted
+// in days, so a few hours of slack is immaterial.
+const purgeInterval = 6 * time.Hour
+
+// purgeTelemetry deletes telemetry past its retention at start and then every
+// purgeInterval, until ctx ends. A failed pass is logged and retried next time.
+func purgeTelemetry(ctx context.Context, log *slog.Logger, sync *racesync.Service) {
+	t := time.NewTicker(purgeInterval)
+	defer t.Stop()
+	for {
+		if n, err := sync.Purge(ctx); err != nil {
+			log.ErrorContext(ctx, "telemetry purge failed", "err", err)
+		} else if n != (racesync.Purged{}) {
+			log.InfoContext(ctx, "telemetry purged", "breadcrumbs", n.Breadcrumbs, "motion", n.Motion, "locations", n.Locations)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }

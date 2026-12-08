@@ -73,3 +73,26 @@ SELECT EXISTS (SELECT 1 FROM race_violations WHERE race_id = $1 AND action = 'di
 
 -- name: SetDisqualified :exec
 UPDATE races SET disqualified = $2 WHERE id = $1;
+
+-- name: PurgeBreadcrumbs :execrows
+-- Telemetry is kept for rules.telemetry.retain_days (schema default 90) after the race ended.
+DELETE FROM race_breadcrumbs b
+USING races r, map_versions v
+WHERE b.race_id = r.id AND v.map_id = r.map_id AND v.version = r.map_version
+  AND COALESCE(r.finished_at, r.time_limit_at, r.started_at, r.created_at)
+      + make_interval(days => COALESCE((v.document #>> '{rules,telemetry,retain_days}')::int, 90)) < @now::timestamptz;
+
+-- name: PurgeMotion :execrows
+DELETE FROM race_motion m
+USING races r, map_versions v
+WHERE m.race_id = r.id AND v.map_id = r.map_id AND v.version = r.map_version
+  AND COALESCE(r.finished_at, r.time_limit_at, r.started_at, r.created_at)
+      + make_interval(days => COALESCE((v.document #>> '{rules,telemetry,retain_days}')::int, 90)) < @now::timestamptz;
+
+-- name: PurgeLastLocations :execrows
+-- The last live-pin position goes with the breadcrumbs.
+UPDATE race_participants p SET last_location = NULL, last_location_at = NULL
+FROM races r, map_versions v
+WHERE p.race_id = r.id AND v.map_id = r.map_id AND v.version = r.map_version AND p.last_location IS NOT NULL
+  AND COALESCE(r.finished_at, r.time_limit_at, r.started_at, r.created_at)
+      + make_interval(days => COALESCE((v.document #>> '{rules,telemetry,retain_days}')::int, 90)) < @now::timestamptz;
