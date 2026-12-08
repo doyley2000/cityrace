@@ -282,4 +282,12 @@ func TestSyncTeamRules(t *testing.T) {
 	if code, g := a.do("GET", "/v1/teams/"+str(team, "id"), bob, ""); code != 200 || g["status"] != "finished" || g["active_race_id"] != nil {
 		t.Errorf("team after finish: %d %v", code, g)
 	}
+	// The team is on the team board under its name; bob sees it as his entry.
+	code, b := a.do("GET", "/v1/maps/"+seedMapID+"/leaderboard", bob, "")
+	if e, _ := b["me"].(map[string]any); code != 200 || len(b["entries"].([]any)) != 1 || e["name"] != "Park Rangers" || e["member_count"] != float64(2) || e["rank"] != float64(1) {
+		t.Errorf("team board: %d %v", code, b)
+	}
+	if code, res := a.do("GET", "/v1/races/"+race+"/result", bob, ""); code != 200 || res["rank"] != float64(1) || res["division"] != "team" {
+		t.Errorf("team result: %d %v", code, res)
+	}
 }

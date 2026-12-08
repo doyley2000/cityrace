@@ -34,6 +34,20 @@ type IdempotencyKey struct {
 	CreatedAt  time.Time
 }
 
+type LeaderboardEntry struct {
+	RaceID                 uuid.UUID
+	MapID                  string
+	MapVersion             int32
+	Division               string
+	TeamID                 *uuid.UUID
+	UserID                 *uuid.UUID
+	MemberCount            int32
+	AdjustedElapsedSeconds int32
+	RawElapsedSeconds      int32
+	PenaltySeconds         int32
+	FinishedAt             time.Time
+}
+
 type Map struct {
 	ID                string
 	Title             string

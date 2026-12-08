@@ -165,3 +165,20 @@ func TestEdges(t *testing.T) {
 		t.Errorf("penalties %d, attempts %d", n, r.State.Stops[1].Attempts)
 	}
 }
+
+func TestSplits(t *testing.T) {
+	ms := func(v int64) *int64 { return &v }
+	st := State{Stops: []Stop{
+		{StopID: "a", State: Completed, CompletedMs: ms(300_500)},
+		{StopID: "b", State: Skipped},
+		{StopID: "c", State: Completed, CompletedMs: ms(90_000)},
+		{StopID: "d", State: Unlocked},
+	}}
+	want := []Split{{"c", 90, 90}, {"a", 300, 210}}
+	if got := st.Splits(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got := (&State{}).Splits(); len(got) != 0 {
+		t.Errorf("empty race: %v", got)
+	}
+}

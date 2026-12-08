@@ -216,3 +216,35 @@ func syncRaceProblem(ctx context.Context, err error) (gen.SyncRaceRes, bool) {
 	}
 	return nil, false
 }
+
+func getLeaderboardProblem(ctx context.Context, err error) (gen.GetLeaderboardRes, bool) {
+	pr := domainProblem(ctx, err)
+	if pr == nil {
+		return nil, false
+	}
+	switch pr.Status {
+	case 401:
+		return (*gen.GetLeaderboardUnauthorized)(pr), true
+	case 404:
+		return (*gen.GetLeaderboardNotFound)(pr), true
+	}
+	return nil, false
+}
+
+func getRaceResultProblem(ctx context.Context, err error) (gen.GetRaceResultRes, bool) {
+	pr := domainProblem(ctx, err)
+	if pr == nil {
+		return nil, false
+	}
+	switch pr.Status {
+	case 401:
+		return (*gen.GetRaceResultUnauthorized)(pr), true
+	case 403:
+		return (*gen.GetRaceResultForbidden)(pr), true
+	case 404:
+		return (*gen.GetRaceResultNotFound)(pr), true
+	case 409:
+		return (*gen.GetRaceResultConflict)(pr), true
+	}
+	return nil, false
+}
