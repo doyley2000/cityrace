@@ -1,16 +1,62 @@
 package app.cityrace.offline
 
 /**
- * Where every player action goes first (CLAUDE.md §4, offline-first). The Room-backed
- * implementation and the WorkManager sync arrive in A3; this is the seam the app codes against.
+ * One recorded player action (api.yaml `RaceEvent`). [payload] is the event's JSON object exactly
+ * as it will be sent; [eventId] is the idempotency key, so syncing it twice is harmless.
+ */
+data class OutboxEvent(val eventId: String, val raceId: String, val monotonicMs: Long, val payload: String)
+
+/** An event the server refused. It is final: the event is never sent again. */
+data class RejectedEvent(val eventId: String, val code: String)
+
+/**
+ * Where every player action goes first (CLAUDE.md §4, offline-first): written here, synced
+ * later, so the UI never waits for the network once a race has started.
  */
 interface Outbox {
-    /** Stores an event durably. Returns once it would survive the process dying. */
-    suspend fun enqueue(event: OutboxEvent)
+    /** Stores an event durably before returning. Appending the same event id again is a no-op. */
+    suspend fun append(event: OutboxEvent)
 
-    /** How many events have not been acknowledged by the server yet. */
-    suspend fun pendingCount(): Int
+    /** The oldest unsynced events of a race, in `(monotonic_ms, event_id)` order. */
+    suspend fun pending(raceId: String, limit: Int): List<OutboxEvent>
+
+    /** Marks events as accepted by the server (or already known to it); they are not sent again. */
+    suspend fun markSynced(eventIds: List<String>)
+
+    /** Marks events as refused by the server; they are not sent again. */
+    suspend fun markRejected(events: List<RejectedEvent>)
+
+    /** The refused events of a race, oldest first, so the app can tell the racer why. */
+    suspend fun rejected(raceId: String): List<RejectedEvent>
+
+    /** How many events of a race have not been settled by the server yet. */
+    suspend fun pendingCount(raceId: String): Int
 }
 
-/** One recorded action. [payload] is the event's JSON exactly as it will be sent. */
-data class OutboxEvent(val eventId: String, val raceId: String, val monotonicMs: Long, val payload: String)
+/** One compact GPS sample (api.yaml `Breadcrumb`). [t] is monotonic milliseconds since the race started. */
+data class Breadcrumb(val t: Long, val lat: Double, val lng: Double, val acc: Double, val spd: Double? = null)
+
+/** A stored breadcrumb with the id to pass to [BreadcrumbStore.markSynced]. */
+data class StoredBreadcrumb(val id: Long, val crumb: Breadcrumb)
+
+/** Movement telemetry waiting to be synced. */
+interface BreadcrumbStore {
+    suspend fun append(raceId: String, crumb: Breadcrumb)
+
+    /** The oldest unsynced breadcrumbs of a race. */
+    suspend fun pending(raceId: String, limit: Int): List<StoredBreadcrumb>
+
+    /** Marks every breadcrumb of a race up to and including [throughId] as synced. */
+    suspend fun markSynced(raceId: String, throughId: Long)
+
+    suspend fun pendingCount(raceId: String): Int
+}
+
+/** The engine's state per race (an encoded `RaceState`), so a race survives the app being killed. */
+interface RaceStateStore {
+    suspend fun save(raceId: String, state: String)
+
+    suspend fun load(raceId: String): String?
+
+    suspend fun delete(raceId: String)
+}
