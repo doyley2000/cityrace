@@ -58,6 +58,17 @@ class AnswersTest {
         assertEquals("🗽 liberty", Answers.normalize("🗽 Liberty!"))
     }
 
+    /** Python, Go, Swift and Java must agree on Greek: a word-final capital sigma lowercases to "ς". */
+    @Test
+    fun `lowercase follows the final sigma rule`() {
+        assertEquals("οδος", Answers.normalize("ΟΔΟΣ"))
+        assertEquals("σας", Answers.normalize("ΣΑΣ."))
+        assertEquals("σ", Answers.normalize("Σ"))
+        assertEquals("οδος σοφιας", Answers.normalize("ΟΔΟΣ ΣΟΦΙΑΣ"))
+        assertEquals("i\u0307stanbul", Answers.normalize("\u0130stanbul"))
+        assertEquals("strasse ß", Answers.normalize("STRASSE ẞ"))
+    }
+
     @Test
     fun `numbers in other scripts and shapes`() {
         assertEquals(42.0, Answers.numericValue("٤٢"))
