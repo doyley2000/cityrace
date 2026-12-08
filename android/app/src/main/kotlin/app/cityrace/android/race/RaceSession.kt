@@ -230,12 +230,14 @@ class RaceSession private constructor(
     /** Buys a hint. Buying it again costs nothing. */
     suspend fun useHint(index: Int) = act { now ->
         val st = current() ?: return@act
+        message = null
+        if (index in st.hints) return@act // already bought: nothing to record
         val rejection =
             record(Event(newId(), Event.HINT_USED, me, now, st.stopId, hintIndex = index)) {
                 put("stop_id", st.stopId)
                 put("hint_index", index)
             }
-        message = if (rejection == null) null else "That hint is for the challenge. Reach the stop first."
+        if (rejection != null) message = "That hint is for the challenge. Reach the stop first."
     }
 
     /** Gives up on the stop in play, at the map's price. */

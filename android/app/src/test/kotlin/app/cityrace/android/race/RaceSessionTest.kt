@@ -180,6 +180,7 @@ class RaceSessionTest {
         val hint = session.view.current!!.hints.single()
         assertEquals("Walk all the way around the booth before you answer.", hint.text)
         assertEquals(60, session.view.penaltySeconds)
+        assertEquals(2, outbox.events.size) // the second tap recorded nothing
         assertEquals("hint_used", payload(1).text("type"))
         assertEquals(0, payload(1).getValue("hint_index").jsonPrimitive.int)
     }
