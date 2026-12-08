@@ -52,3 +52,19 @@ sql:
         <<: *go
         out: internal/assets/store
         overrides: *overrides
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/teams/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/teams/store
+        overrides: *overrides
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/races/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/races/store
+        overrides: *overrides
