@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+
+	racesync "github.com/doyley2000/cityrace/backend/internal/sync"
 )
 
 func TestMediaUpload(t *testing.T) {
@@ -195,5 +197,78 @@ func TestMovementPolicy(t *testing.T) {
 	}
 	if code, res := a.do("GET", "/v1/races/"+race+"/result", eve, ""); code != 200 || res["rank"] != nil {
 		t.Errorf("result after disqualification: %d %v", code, res)
+	}
+}
+
+// Telemetry is deleted once rules.telemetry.retain_days (90 in the seed) have
+// passed since the race ended; the race result and its penalties stay.
+func TestTelemetryPurge(t *testing.T) {
+	a := newAuthHarness(t, true)
+	a.publishSeed(a.signIn("editor@example.com", "editor"))
+	a.setClock(noonInNY)
+	eve, race := a.soloRace("eve@example.com")
+	device := newID()
+	a.setClock(halfPastNoon)
+	route := []map[string]any{
+		unlock(60_000, stopClock), answer(90_000, stopClock, "answer_text", "4"),
+		unlock(800_000, stopLions), answer(810_000, stopLions, "choice_id", "patience-fortitude"),
+		unlock(1_000_000, stopAtlas), answer(1_010_000, stopAtlas, "media_id", newID()),
+		unlock(1_200_000, stopAngel), answer(1_210_000, stopAngel, "answer_text", "croton"),
+		ev("race_finished", 1_300_000),
+	}
+	res := a.syncTelemetry(eve, race, device, route, crumbs(100, 160, 3.5), []map[string]any{motion(100, 160, "running", "high")})
+	if r := res["race"].(map[string]any); r["status"] != "finished" || r["penalty_seconds"] != float64(120) {
+		t.Fatalf("finish: %v", res)
+	}
+	// A second race that is still running keeps its telemetry however old the first one gets.
+	bob, running := a.soloRace("bob@example.com")
+	a.syncTelemetry(bob, running, newID(), nil, crumbs(10, 40, 1), nil)
+
+	count := func(table, raceID string) (n int) {
+		t.Helper()
+		if err := a.pool.QueryRow(t.Context(), "SELECT count(*) FROM "+table+" WHERE race_id = $1", raceID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	located := func(raceID string) (n int) {
+		t.Helper()
+		if err := a.pool.QueryRow(t.Context(), "SELECT count(*) FROM race_participants WHERE race_id = $1 AND last_location IS NOT NULL", raceID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count("race_breadcrumbs", race) != 7 || count("race_motion", race) != 1 || located(race) != 1 {
+		t.Fatalf("before purge: %d breadcrumbs, %d motion, %d located", count("race_breadcrumbs", race), count("race_motion", race), located(race))
+	}
+
+	// 89 days after the finish nothing is due.
+	a.setClock("2027-03-07T17:00:00Z")
+	if n, err := a.sync.Purge(t.Context()); err != nil || n.Breadcrumbs != 0 || n.Motion != 0 || n.Locations != 0 {
+		t.Fatalf("purge at 89 days: %+v %v", n, err)
+	}
+	// 90 days and a little after the finish: that race's telemetry goes. The other
+	// race is as old, but was never finished, so its 90 days run from its time
+	// limit, four hours after its start.
+	a.setClock("2027-03-08T18:00:00Z")
+	n, err := a.sync.Purge(t.Context())
+	if err != nil || n.Breadcrumbs != 7 || n.Motion != 1 || n.Locations != 1 {
+		t.Fatalf("purge past 90 days: %+v %v", n, err)
+	}
+	if count("race_breadcrumbs", race) != 0 || count("race_motion", race) != 0 || located(race) != 0 {
+		t.Error("telemetry of the finished race survived the purge")
+	}
+	if count("race_breadcrumbs", running) == 0 {
+		t.Error("purge deleted telemetry of a race inside its retention")
+	}
+	if count("race_violations", race) != 1 {
+		t.Error("violations must outlive the telemetry they came from")
+	}
+	// The result is unchanged, and a second pass finds nothing.
+	if code, b := a.do("GET", "/v1/races/"+race, eve, ""); code != 200 || b["penalty_seconds"] != float64(120) || b["status"] != "finished" {
+		t.Errorf("race after purge: %d %v", code, b)
+	}
+	if n, err := a.sync.Purge(t.Context()); err != nil || n != (racesync.Purged{}) {
+		t.Errorf("second purge: %+v %v", n, err)
 	}
 }

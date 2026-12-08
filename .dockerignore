@@ -1,0 +1,17 @@
+# Keep the build context small and free of local state and secrets.
+.git
+.github
+.env
+.env.*
+**/.dev
+**/*.pem
+**/*.p8
+**/node_modules
+web-admin/dist
+backend/bin
+backend/tmp
+archive
+ios
+android
+docs/adr
+docs/architecture

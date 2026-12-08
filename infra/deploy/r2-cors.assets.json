@@ -1,0 +1,12 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://cityrace-api.fly.dev",
+      "https://cityrace-api-staging.fly.dev"
+    ],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]

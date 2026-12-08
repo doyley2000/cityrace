@@ -1,0 +1,66 @@
+# Production API + Web Admin on Fly.io, New York area (ewr).
+#
+# Deployed by .github/workflows/deploy.yml (manual run, environment "production"):
+#   flyctl deploy . --config infra/deploy/fly.production.toml --dockerfile infra/deploy/Dockerfile
+# One-time setup and the list of secrets: infra/deploy/README.md.
+
+app = "cityrace-api"
+primary_region = "ewr"
+kill_signal = "SIGTERM"
+# The API drains for SHUTDOWN_TIMEOUT (15 s) on SIGTERM.
+kill_timeout = 20
+
+[env]
+  APP_ENV = "production"
+  LOG_LEVEL = "info"
+  # How the apps reach this API; the realtime wss:// URL is derived from it.
+  # Change it when a custom domain is attached.
+  PUBLIC_URL = "https://cityrace-api.fly.dev"
+  JWT_ISSUER = "cityrace"
+  JWT_PRIVATE_KEY_FILE = "/secrets/jwt_ed25519.pem"
+  # Comma-separated audiences accepted on Apple / Google ID tokens.
+  APPLE_BUNDLE_IDS = "app.cityrace.ios"
+  GOOGLE_CLIENT_IDS = ""
+  # Cloudflare R2 (S3 API). The endpoint and keys are secrets.
+  S3_REGION = "auto"
+  S3_FORCE_PATH_STYLE = "true"
+  S3_BUCKET_ASSETS = "cityrace-assets"
+  S3_BUCKET_MEDIA = "cityrace-media"
+  S3_BUCKET_CLIPS = "cityrace-clips"
+
+[deploy]
+  # Runs `api migrate` in a throwaway Machine before any new Machine takes
+  # traffic. A failed migration stops the deploy and the old version keeps serving.
+  release_command = "migrate"
+  strategy = "rolling"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Exactly one Machine, always on: live pins and the realtime replay log are
+  # held in memory (see README, "One Machine").
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    grace_period = "10s"
+    interval = "15s"
+    timeout = "3s"
+
+# The Ed25519 key that signs access tokens. The secret holds the PEM file,
+# base64-encoded; Fly writes it to this path at boot.
+[[files]]
+  guest_path = "/secrets/jwt_ed25519.pem"
+  secret_name = "JWT_PRIVATE_KEY_PEM_B64"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,0 +1,69 @@
+name: deploy
+
+# Staging: every push to master that touches what ships.
+# Production: only by hand (Actions > deploy > Run workflow > production), and
+# only after the "production" environment's reviewers approve.
+#
+# Nothing deploys until the repository variable FLY_DEPLOY_ENABLED is "true"
+# and each environment has a FLY_API_TOKEN secret. Setup: infra/deploy/README.md.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "backend/**"
+      - "web-admin/**"
+      - "contracts/**"
+      - "infra/deploy/**"
+      - ".dockerignore"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy the selected branch or tag
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+# One deploy per environment at a time; a newer one waits instead of cancelling
+# a release step (migrations) half way.
+concurrency:
+  group: deploy-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.FLY_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment || 'staging' }}
+    env:
+      TARGET: ${{ inputs.environment || 'staging' }}
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy (migrations run first, as the release command)
+        # --ha=false: one Machine only, because realtime state is in memory.
+        run: >-
+          flyctl deploy .
+          --config "infra/deploy/fly.${TARGET}.toml"
+          --dockerfile infra/deploy/Dockerfile
+          --build-arg "VERSION=${GITHUB_SHA::12}"
+          --remote-only --ha=false
+      - name: Smoke test
+        run: |
+          url=$(sed -n 's/^ *PUBLIC_URL = "\(.*\)"/\1/p' "infra/deploy/fly.${TARGET}.toml")
+          for i in $(seq 12); do
+            if body=$(curl -fsS --max-time 10 "$url/healthz"); then
+              echo "$body"
+              echo "$body" | grep -q "\"version\":\"${GITHUB_SHA::12}\"" && exit 0
+              echo "healthy, but not this build yet"
+            fi
+            sleep 5
+          done
+          echo "::error::$url/healthz did not report version ${GITHUB_SHA::12}"
+          exit 1

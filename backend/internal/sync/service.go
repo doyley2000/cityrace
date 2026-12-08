@@ -478,3 +478,27 @@ func (s *Service) Seen(ctx context.Context, raceID, user uuid.UUID, p geo.Point)
 	now := s.now().UTC()
 	return store.New(s.pool).SeenAt(ctx, store.SeenAtParams{RaceID: raceID, UserID: user, Lat: p.Lat, Lng: p.Lng, At: &now})
 }
+
+// Purged counts what one retention pass deleted.
+type Purged struct {
+	Breadcrumbs, Motion, Locations int64
+}
+
+// Purge deletes movement telemetry (breadcrumbs, motion segments and the last
+// live-pin position) of races that ended more than rules.telemetry.retain_days
+// ago. Violations and penalties derived from it stay: they are the race result.
+func (s *Service) Purge(ctx context.Context) (Purged, error) {
+	q, now := store.New(s.pool), s.now()
+	var out Purged
+	var err error
+	if out.Breadcrumbs, err = q.PurgeBreadcrumbs(ctx, now); err != nil {
+		return out, fmt.Errorf("purge breadcrumbs: %w", err)
+	}
+	if out.Motion, err = q.PurgeMotion(ctx, now); err != nil {
+		return out, fmt.Errorf("purge motion: %w", err)
+	}
+	if out.Locations, err = q.PurgeLastLocations(ctx, now); err != nil {
+		return out, fmt.Errorf("purge last locations: %w", err)
+	}
+	return out, nil
+}

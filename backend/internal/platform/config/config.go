@@ -18,6 +18,7 @@ type Config struct {
 	DatabaseURL     string
 	LogLevel        string
 	ShutdownTimeout time.Duration
+	WebAdminDir     string // WEB_ADMIN_DIR: built web-admin to serve on non-API paths; empty serves the API only
 
 	S3 S3Config
 
@@ -48,6 +49,7 @@ func Load() (Config, error) {
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		LogLevel:        str("LOG_LEVEL", "info"),
 		ShutdownTimeout: dur("SHUTDOWN_TIMEOUT", 15*time.Second),
+		WebAdminDir:     os.Getenv("WEB_ADMIN_DIR"),
 		S3: S3Config{
 			Endpoint:       os.Getenv("S3_ENDPOINT"),
 			Region:         str("S3_REGION", "us-east-1"),

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/doyley2000/cityrace/backend/internal/contracttest"
 )
@@ -100,5 +101,39 @@ func TestFallbackResponsesAreProblems(t *testing.T) {
 				t.Errorf("code = %q, want %q", p.Code, tt.wantCode)
 			}
 		})
+	}
+}
+
+// With the Web Admin bundled, paths the API does not know belong to the app;
+// API paths keep their own answers.
+func TestWebAdminFallback(t *testing.T) {
+	admin := fstest.MapFS{"index.html": {Data: []byte("<html>admin</html>")}}
+	h, err := New(Deps{Log: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: fakePinger{}, Version: "test", WebAdmin: admin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		method, path string
+		status       int
+		contains     string
+	}{
+		{http.MethodGet, "/", http.StatusOK, "<html>admin</html>"},
+		{http.MethodGet, "/maps/harlem-loop", http.StatusOK, "<html>admin</html>"},
+		{http.MethodGet, "/healthz", http.StatusOK, `"status"`},
+		{http.MethodGet, "/v1/nope", http.StatusNotFound, "not_found"},
+		{http.MethodPost, "/maps", http.StatusNotFound, "not_found"},
+	}
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, nil))
+		if rec.Code != tt.status || !strings.Contains(rec.Body.String(), tt.contains) {
+			t.Errorf("%s %s = %d %q, want %d containing %q", tt.method, tt.path, rec.Code, rec.Body.String(), tt.status, tt.contains)
+		}
+	}
+	// Without it, the same path is the API's 404.
+	rec := httptest.NewRecorder()
+	newTestServer(t, nil).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/maps", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("no web admin: GET /maps = %d, want 404", rec.Code)
 	}
 }
