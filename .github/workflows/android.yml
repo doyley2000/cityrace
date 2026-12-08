@@ -1,0 +1,42 @@
+name: android
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - "contracts/**"
+      - ".github/workflows/android.yml"
+  push:
+    branches: [master, main]
+    paths:
+      - "android/**"
+      - "contracts/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Lint Kotlin style
+        run: ./gradlew ktlintCheck
+      - name: Unit tests (pure Kotlin modules run the shared contract vectors)
+        run: ./gradlew :core:api:test :core:race-engine:test testDebugUnitTest
+      - name: Android Lint and debug build
+        run: ./gradlew lintDebug assembleDebug

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder launcher icon: a map pin. Replace with brand art before release. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FCA311"
+        android:pathData="M54,30c-9.9,0 -18,8.1 -18,18c0,13.5 18,30 18,30s18,-16.5 18,-30C72,38.1 63.9,30 54,30zM54,55a7,7 0,1 1,0 -14a7,7 0,0 1,0 14z" />
+</vector>
