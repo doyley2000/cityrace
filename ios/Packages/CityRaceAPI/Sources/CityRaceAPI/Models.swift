@@ -445,3 +445,20 @@ public struct BundleDownload: Sendable, Equatable {
         self.info = info
     }
 }
+
+/// Where and how to upload one file: send `method` to `url` with exactly these `headers`.
+public struct UploadSlot: Codable, Sendable, Equatable {
+    public var uploadID: String
+    public var method: String
+    public var url: String
+    public var headers: [String: String]
+    public var expiresAt: Date
+    public var storageKey: String?
+
+    enum CodingKeys: String, CodingKey {
+        case method, url, headers
+        case uploadID = "upload_id"
+        case expiresAt = "expires_at"
+        case storageKey = "storage_key"
+    }
+}
