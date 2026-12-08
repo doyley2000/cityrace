@@ -20,8 +20,10 @@ import app.cityrace.api.HttpTransport
 import app.cityrace.api.OkHttpRealtimeConnector
 import app.cityrace.api.OkHttpTransport
 import app.cityrace.api.TokenStore
+import app.cityrace.location.ActivitySource
 import app.cityrace.location.FusedLocationSource
 import app.cityrace.location.LocationSource
+import app.cityrace.location.PlayActivitySource
 import app.cityrace.offline.AssetFetcher
 import app.cityrace.offline.SyncEngine
 import app.cityrace.offline.SyncTransport
@@ -64,6 +66,10 @@ object AppModule {
     @Singleton
     fun location(@ApplicationContext context: Context): LocationSource = FusedLocationSource(context)
 
+    @Provides
+    @Singleton
+    fun activity(@ApplicationContext context: Context): ActivitySource = PlayActivitySource(context)
+
     /** Assets come from presigned URLs, so they are fetched without the session's token. */
     @Provides
     @Singleton
@@ -105,7 +111,7 @@ object AppModule {
     ): RaceRunner = RaceRunner(
         api = api,
         bundles = stores.bundles,
-        stores = RaceStores(stores.outbox, stores.raceStates, stores.breadcrumbs),
+        stores = RaceStores(stores.outbox, stores.raceStates, stores.breadcrumbs, stores.motion),
         sync = sync,
         photos = photos,
         retryLater = { raceId -> SyncWorker.schedule(context, raceId) },
@@ -125,6 +131,6 @@ object AppModule {
                     if (e.retryable) throw IOException(e.message, e) else throw e
                 }
             }
-        return SyncEngine(stores.outbox, stores.breadcrumbs, transport, device.deviceId)
+        return SyncEngine(stores.outbox, stores.breadcrumbs, transport, device.deviceId, motion = stores.motion)
     }
 }

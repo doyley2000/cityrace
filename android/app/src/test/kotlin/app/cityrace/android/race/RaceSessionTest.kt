@@ -1,6 +1,7 @@
 package app.cityrace.android.race
 
 import app.cityrace.engine.StopState
+import app.cityrace.offline.MotionSegment
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
@@ -28,6 +29,7 @@ class RaceSessionTest {
     ).readText()
     private val outbox = MemoryOutbox()
     private val crumbs = MemoryBreadcrumbs()
+    private val motion = MemoryMotion()
     private val states = MemoryRaceStates()
     private var now = 0L
     private var ids = 0
@@ -45,7 +47,7 @@ class RaceSessionTest {
             me = "me",
             users = users,
             document = document,
-            stores = RaceStores(outbox, states, crumbs),
+            stores = RaceStores(outbox, states, crumbs, motion),
             clock = { now },
             wallClock = { Instant.parse("2026-12-08T12:00:00Z").plusMillis(now) },
             newId = { "event-${++ids}" }
@@ -134,6 +136,37 @@ class RaceSessionTest {
         assertEquals(listOf(StopState.COMPLETED, StopState.VISIBLE), session.view.pins.map { it.state })
         assertEquals(listOf(false, true), session.view.pins.map { it.current })
         assertEquals("The Library Lions", session.view.pins[1].title)
+    }
+
+    @Test
+    fun `what the phone says the racer is doing is kept as motion segments until the race ends`() = runBlocking {
+        val session = open()
+        assertTrue(session.view.recordsMotion)
+        now = 2_000
+        session.onActivity("walking", "high")
+        now = 20_000
+        session.onActivity("running", "medium")
+        assertEquals(listOf(MotionSegment(2_000, 20_000, "walking", "high")), motion.segments)
+
+        // Positions keep the open segment moving on, also when no new reading arrives.
+        now = 45_000
+        session.onPosition(lions)
+        now = 55_000
+        session.onPosition(lions)
+        assertEquals(MotionSegment(20_000, 55_000, "running", "medium"), motion.segments.last())
+        assertEquals(2, motion.segments.size)
+
+        // Past the map's time limit nothing more is recorded: the open segment ends at the limit.
+        val limit = session.view.timeLimitSeconds * 1000L
+        now = limit - 10_000
+        session.onActivity("running", "medium")
+        now = limit + 5_000
+        session.onActivity("cycling", "high")
+        now = limit + 60_000
+        session.onActivity("cycling", "high")
+        session.onPosition(lions)
+        assertEquals(MotionSegment(limit - 10_000, limit, "running", "medium"), motion.segments.last())
+        assertTrue(motion.segments.none { it.activity == "cycling" })
     }
 
     @Test

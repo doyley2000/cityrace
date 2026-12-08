@@ -3,6 +3,7 @@ package app.cityrace.offline.room
 import app.cityrace.offline.Breadcrumb
 import app.cityrace.offline.BundleAsset
 import app.cityrace.offline.BundleRecord
+import app.cityrace.offline.MotionSegment
 import app.cityrace.offline.RejectedEvent
 import app.cityrace.offline.event
 import java.io.File
@@ -85,6 +86,24 @@ class RoomStoresTest {
         assertEquals(listOf(2000L, 3000L), stores.breadcrumbs.pending(race, 10).map { it.crumb.t })
         assertEquals(2, stores.breadcrumbs.pendingCount(race))
         assertEquals(1, stores.breadcrumbs.pendingCount("another-race"))
+    }
+
+    @Test
+    fun `motion segments are kept in order and marked through an id`() = runBlocking {
+        val segments =
+            listOf(
+                MotionSegment(0, 30_000, "walking", "high"),
+                MotionSegment(30_000, 75_000, "running", "medium"),
+                MotionSegment(75_000, 90_000, "walking", "low")
+            )
+        segments.forEach { stores.motion.append(race, it) }
+        stores.motion.append("another-race", MotionSegment(0, 1, "cycling", "low"))
+
+        val firstTwo = stores.motion.pending(race, 2)
+        assertEquals(segments.take(2), firstTwo.map { it.segment })
+        stores.motion.markSynced(race, firstTwo.last().id)
+        assertEquals(segments.drop(2), stores.motion.pending(race, 10).map { it.segment })
+        assertEquals(1, stores.motion.pending("another-race", 10).size)
     }
 
     @Test

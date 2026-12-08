@@ -5,17 +5,20 @@ import androidx.lifecycle.viewModelScope
 import app.cityrace.android.flow.AppController
 import app.cityrace.android.flow.AppState
 import app.cityrace.android.flow.Screen
+import app.cityrace.android.race.MotionActivity
 import app.cityrace.android.race.Position
 import app.cityrace.android.race.RaceRunner
 import app.cityrace.android.race.RaceView
 import app.cityrace.android.race.TeamView
 import app.cityrace.api.Fix
 import app.cityrace.api.MapCard
+import app.cityrace.location.ActivitySource
 import app.cityrace.location.LocationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import java.time.Instant
 import javax.inject.Inject
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -28,6 +31,7 @@ import kotlinx.coroutines.launch
 class AppViewModel @Inject constructor(
     private val controller: AppController,
     private val location: LocationSource,
+    private val activity: ActivitySource,
     private val runner: RaceRunner
 ) : ViewModel() {
     val state: StateFlow<AppState> = controller.state
@@ -71,9 +75,21 @@ class AppViewModel @Inject constructor(
                             val capturedAt = if (it.timeMs > 0) Instant.ofEpochMilli(it.timeMs) else Instant.now()
                             Position(it.lat, it.lng, it.accuracyM.toDouble(), capturedAt, it.speedMps?.toDouble())
                         }
-                    if (!runner.run(racing, me, positions)) {
-                        controller.closeRace()
-                        controller.report("This race is no longer on this device.")
+                    coroutineScope {
+                        // What the phone thinks the racer is doing, for the map's movement rules.
+                        val motion =
+                            launch {
+                                activity.results().collect { result ->
+                                    val (name, confidence) = MotionActivity.pick(result.candidates.map { it.type to it.confidence })
+                                    runner.onActivity(name, confidence)
+                                }
+                            }
+                        val opened = runner.run(racing, me, positions)
+                        motion.cancel()
+                        if (!opened) {
+                            controller.closeRace()
+                            controller.report("This race is no longer on this device.")
+                        }
                     }
                 }
         }

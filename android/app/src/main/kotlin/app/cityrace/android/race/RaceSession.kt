@@ -17,6 +17,9 @@ import app.cityrace.engine.StopProgress
 import app.cityrace.engine.StopState
 import app.cityrace.offline.Breadcrumb
 import app.cityrace.offline.BreadcrumbStore
+import app.cityrace.offline.MotionSegment
+import app.cityrace.offline.MotionStore
+import app.cityrace.offline.NoMotion
 import app.cityrace.offline.Outbox
 import app.cityrace.offline.OutboxEvent
 import app.cityrace.offline.RaceStateStore
@@ -56,7 +59,7 @@ class AnchoredClock(startedAtMs: Long, wallNowMs: Long, private val monotonicMs:
 }
 
 /** Where a race keeps what must survive the app being killed. */
-data class RaceStores(val outbox: Outbox, val states: RaceStateStore, val breadcrumbs: BreadcrumbStore)
+data class RaceStores(val outbox: Outbox, val states: RaceStateStore, val breadcrumbs: BreadcrumbStore, val motion: MotionStore = NoMotion)
 
 /**
  * One race in play on this device, offline-first (CLAUDE.md §4): every action is applied to the
@@ -87,6 +90,7 @@ class RaceSession private constructor(
     private var lastCrumb: Pair<Point, Long>? = null
     private var lastEventMs = -1L
     private var finishRetries = 0
+    private val motion = MotionTracker()
 
     /** Milliseconds since the start, for the clock on screen. */
     fun elapsedMs(): Long = race.state.finishedMs ?: clock.nowMs()
@@ -99,7 +103,11 @@ class RaceSession private constructor(
         last = position
         recent.addLast(position to now)
         while (recent.isNotEmpty() && now - recent.first().second > RECENT_MS) recent.removeFirst()
-        if (over(now)) return@withLock
+        if (over(now)) {
+            keep(motion.close(raceEnd(now)))
+            return@withLock
+        }
+        keep(motion.tick(now))
         breadcrumb(position, now)
         val fix = Fix(position.lat, position.lng, position.accuracyM)
         for (st in race.state.stops.filter { it.state == StopState.VISIBLE && me !in it.checkedIn }) {
@@ -111,6 +119,27 @@ class RaceSession private constructor(
             if (now - since >= (content.stop(st.stopId)?.dwellSeconds ?: 0) * 1000L) unlock(st.stopId, Event.METHOD_GEOFENCE, position, now)
         }
         publish()
+    }
+
+    /**
+     * What the phone's activity recognition says the racer is doing: one of the contract's
+     * `Activity` values, with `low`, `medium` or `high` confidence. Kept as motion segments for the
+     * server, which judges the map's movement rules; nothing is judged on the phone.
+     */
+    suspend fun onActivity(activity: String, confidence: String) = lock.withLock {
+        if (!content.recordMotion) return@withLock
+        val now = clock.nowMs()
+        keep(if (over(now)) motion.close(raceEnd(now)) else motion.onActivity(activity, confidence, now))
+    }
+
+    /** No motion is recorded past the end of the race. */
+    private fun raceEnd(now: Long): Long {
+        val finished = race.state.finishedMs ?: now
+        return if (race.timeLimitMs > 0) minOf(now, finished, race.timeLimitMs) else minOf(now, finished)
+    }
+
+    private suspend fun keep(segments: List<MotionSegment>) {
+        for (segment in segments) stores.motion.append(raceId, segment)
     }
 
     private suspend fun breadcrumb(position: Position, now: Long) {
@@ -396,7 +425,8 @@ class RaceSession private constructor(
                 unsynced = stores.outbox.pendingCount(raceId),
                 message = message,
                 pins = pins(current?.id),
-                position = last
+                position = last,
+                recordsMotion = content.recordMotion
             )
     }
 

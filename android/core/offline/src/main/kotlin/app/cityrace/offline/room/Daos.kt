@@ -72,6 +72,18 @@ interface BreadcrumbDao {
 }
 
 @Dao
+interface MotionDao {
+    @Insert
+    suspend fun insert(segment: MotionEntity)
+
+    @Query("SELECT * FROM motion WHERE race_id = :raceId AND synced = 0 ORDER BY id LIMIT :limit")
+    suspend fun pending(raceId: String, limit: Int): List<MotionEntity>
+
+    @Query("UPDATE motion SET synced = 1 WHERE race_id = :raceId AND id <= :throughId")
+    suspend fun markSynced(raceId: String, throughId: Long)
+}
+
+@Dao
 interface RaceStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(state: RaceStateEntity)

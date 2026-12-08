@@ -28,7 +28,9 @@ data class RaceView(
     /** The stops the map shows: every one that is not locked any more. */
     val pins: List<StopPin> = emptyList(),
     /** Where the racer was last seen, for the map. */
-    val position: Position? = null
+    val position: Position? = null,
+    /** The map asks for the phone's motion activity, for its movement rules. */
+    val recordsMotion: Boolean = false
 )
 
 data class StopLine(val id: String, val title: String, val state: StopState, val penaltySeconds: Int)

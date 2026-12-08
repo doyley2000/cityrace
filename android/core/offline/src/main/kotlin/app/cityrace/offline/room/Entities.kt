@@ -60,5 +60,16 @@ data class BreadcrumbEntity(
     val synced: Boolean = false
 )
 
+@Entity(tableName = "motion", indices = [Index("race_id", "synced", "id")])
+data class MotionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "race_id") val raceId: String,
+    @ColumnInfo(name = "t_start") val tStart: Long,
+    @ColumnInfo(name = "t_end") val tEnd: Long,
+    val activity: String,
+    val confidence: String,
+    val synced: Boolean = false
+)
+
 @Entity(tableName = "race_state")
 data class RaceStateEntity(@PrimaryKey @ColumnInfo(name = "race_id") val raceId: String, val state: String)
