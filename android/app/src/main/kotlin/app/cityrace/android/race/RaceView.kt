@@ -24,7 +24,11 @@ data class RaceView(
     /** Actions the server has not confirmed yet. */
     val unsynced: Int = 0,
     /** A sentence about the last action. */
-    val message: String? = null
+    val message: String? = null,
+    /** The stops the map shows: every one that is not locked any more. */
+    val pins: List<StopPin> = emptyList(),
+    /** Where the racer was last seen, for the map. */
+    val position: Position? = null
 )
 
 data class StopLine(val id: String, val title: String, val state: StopState, val penaltySeconds: Int)

@@ -40,6 +40,7 @@ import app.cityrace.android.flow.Screen
 import app.cityrace.android.race.ChallengeView
 import app.cityrace.android.race.CurrentStop
 import app.cityrace.android.race.Finish
+import app.cityrace.android.race.RaceMap
 import app.cityrace.android.race.RaceView
 import app.cityrace.android.ui.ErrorLine
 import app.cityrace.engine.StopState
@@ -77,6 +78,10 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
         }
         race.message?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary) }
         ErrorLine(state)
+
+        if (race.finish == null && !race.closed && race.pins.isNotEmpty()) {
+            RaceMapView(race.pins, RaceMap.teammates(team, Instant.now()), race.position)
+        }
 
         val finish = race.finish
         val current = race.current
