@@ -486,19 +486,29 @@ type Purged struct {
 
 // Purge deletes movement telemetry (breadcrumbs, motion segments and the last
 // live-pin position) of races that ended more than rules.telemetry.retain_days
-// ago. Violations and penalties derived from it stay: they are the race result.
+// ago, and all of it for accounts that have been deleted. Violations and
+// penalties derived from it stay: they are the race result.
 func (s *Service) Purge(ctx context.Context) (Purged, error) {
 	q, now := store.New(s.pool), s.now()
 	var out Purged
-	var err error
-	if out.Breadcrumbs, err = q.PurgeBreadcrumbs(ctx, now); err != nil {
-		return out, fmt.Errorf("purge breadcrumbs: %w", err)
+	steps := []struct {
+		name  string
+		into  *int64
+		purge func() (int64, error)
+	}{
+		{"breadcrumbs", &out.Breadcrumbs, func() (int64, error) { return q.PurgeBreadcrumbs(ctx, now) }},
+		{"motion", &out.Motion, func() (int64, error) { return q.PurgeMotion(ctx, now) }},
+		{"last locations", &out.Locations, func() (int64, error) { return q.PurgeLastLocations(ctx, now) }},
+		{"deleted accounts' breadcrumbs", &out.Breadcrumbs, func() (int64, error) { return q.PurgeDeletedBreadcrumbs(ctx) }},
+		{"deleted accounts' motion", &out.Motion, func() (int64, error) { return q.PurgeDeletedMotion(ctx) }},
+		{"deleted accounts' last locations", &out.Locations, func() (int64, error) { return q.PurgeDeletedLastLocations(ctx) }},
 	}
-	if out.Motion, err = q.PurgeMotion(ctx, now); err != nil {
-		return out, fmt.Errorf("purge motion: %w", err)
-	}
-	if out.Locations, err = q.PurgeLastLocations(ctx, now); err != nil {
-		return out, fmt.Errorf("purge last locations: %w", err)
+	for _, step := range steps {
+		n, err := step.purge()
+		if err != nil {
+			return out, fmt.Errorf("purge %s: %w", step.name, err)
+		}
+		*step.into += n
 	}
 	return out, nil
 }

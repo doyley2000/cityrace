@@ -196,7 +196,9 @@ func (s *Service) UpdateProfile(ctx context.Context, id uuid.UUID, name, color *
 }
 
 // DeleteAccount anonymises the user, unlinks logins and revokes all sessions.
-// Apple token revocation and media/telemetry purge are follow-ups (B6/B9).
+// The account's telemetry and race photos go at the next purge pass (within
+// hours; see sync.Purge and media.PurgeDeleted). Apple token revocation is a
+// follow-up.
 func (s *Service) DeleteAccount(ctx context.Context, id uuid.UUID) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
