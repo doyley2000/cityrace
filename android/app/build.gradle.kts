@@ -12,6 +12,10 @@ val apiBaseUrl = providers.gradleProperty("cityrace.apiBaseUrl").orNull
 // The OAuth client id of the backend ("Web application" type), which Google sign-in issues ID tokens for.
 val googleServerClientId = providers.gradleProperty("cityrace.googleServerClientId").orNull
 
+// The basemap of the race map: any MapLibre style URL. The default (OpenFreeMap) needs no key,
+// and is the one the web admin uses. -Pcityrace.mapStyleUrl=https://... changes it.
+val mapStyleUrl = providers.gradleProperty("cityrace.mapStyleUrl").orNull
+
 android {
     namespace = "app.cityrace.android"
     compileSdk {
@@ -30,6 +34,7 @@ android {
 
         buildConfigField("String", "API_BASE_URL", quoted(apiBaseUrl ?: "https://api.cityrace.app"))
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", quoted(googleServerClientId ?: ""))
+        buildConfigField("String", "MAP_STYLE_URL", quoted(mapStyleUrl ?: "https://tiles.openfreemap.org/styles/liberty"))
     }
 
     buildTypes {
@@ -86,6 +91,9 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
+
+    // The race map. MapLibre needs no API key; the basemap is a style URL (see mapStyleUrl above).
+    implementation(libs.maplibre.android)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

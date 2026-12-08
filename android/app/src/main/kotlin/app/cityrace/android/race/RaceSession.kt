@@ -372,11 +372,12 @@ class RaceSession private constructor(
         val state = race.state
         val scoring = def.rules.scoring
         val canSkip = (scoring.allowSkip ?: true) && state.skips < (scoring.maxSkips ?: 1)
+        val current = if (over(clock.nowMs())) null else current()?.let(::currentStop)
         mutable.value =
             RaceView(
                 title = content.title,
                 stops = state.stops.map { StopLine(it.stopId, content.stop(it.stopId)?.title ?: it.stopId, it.state, it.penaltySeconds) },
-                current = if (over(clock.nowMs())) null else current()?.let(::currentStop),
+                current = current,
                 penaltySeconds = state.penaltySeconds,
                 bonusSeconds = state.bonusSeconds,
                 skipPenaltySeconds = if (canSkip) scoring.skipPenaltySeconds ?: DEFAULT_SKIP else null,
@@ -393,8 +394,26 @@ class RaceSession private constructor(
                 },
                 closed = closed,
                 unsynced = stores.outbox.pendingCount(raceId),
-                message = message
+                message = message,
+                pins = pins(current?.id),
+                position = last
             )
+    }
+
+    private fun pins(current: String?): List<StopPin> {
+        val defaultRadius = def.rules.verification.geofenceRadiusM ?: DEFAULT_RADIUS
+        return race.state.stops.filter { it.state != StopState.LOCKED }.mapNotNull { st ->
+            val stop = def.stops.firstOrNull { it.id == st.stopId } ?: return@mapNotNull null
+            StopPin(
+                id = st.stopId,
+                title = content.stop(st.stopId)?.title ?: st.stopId,
+                lat = stop.location.lat,
+                lng = stop.location.lng,
+                state = st.state,
+                current = st.stopId == current,
+                radiusM = if (stop.geofence.shape == "polygon") 0.0 else stop.geofence.radiusM ?: defaultRadius
+            )
+        }
     }
 
     private fun currentStop(st: StopProgress): CurrentStop {
@@ -460,6 +479,7 @@ class RaceSession private constructor(
         private const val DEFAULT_SKIP = 600
         private const val DEFAULT_LOOKBACK = 120
         private const val DEFAULT_MANUAL_DISTANCE = 300.0
+        private const val DEFAULT_RADIUS = 60.0
         private const val MAX_FINISH_RETRIES = 3
 
         /**

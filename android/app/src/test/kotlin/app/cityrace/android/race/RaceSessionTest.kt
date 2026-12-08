@@ -115,6 +115,28 @@ class RaceSessionTest {
     }
 
     @Test
+    fun `the map shows only stops that are no longer locked`() = runBlocking {
+        val session = open()
+        assertEquals(listOf("grand-central-clock"), session.view.pins.map { it.id })
+        val first = session.view.pins.first()
+        assertEquals("The Information Booth Clock", first.title)
+        assertEquals(40.75272, first.lat)
+        assertEquals(-73.97722, first.lng)
+        assertEquals(StopState.VISIBLE, first.state)
+        assertTrue(first.current)
+        assertTrue(first.radiusM > 0)
+        assertNull(session.view.position)
+
+        session.arrive(clock)
+        assertEquals(clock, session.view.position)
+        session.answer(text = "four")
+        // The stop that is done stays on the map; the next one appears; the rest stay hidden.
+        assertEquals(listOf(StopState.COMPLETED, StopState.VISIBLE), session.view.pins.map { it.state })
+        assertEquals(listOf(false, true), session.view.pins.map { it.current })
+        assertEquals("The Library Lions", session.view.pins[1].title)
+    }
+
+    @Test
     fun `a wrong answer costs time and the right one opens the next stop`() = runBlocking {
         val session = open()
         session.arrive(clock)
@@ -258,7 +280,9 @@ class RaceSessionTest {
         first.useHint(0)
 
         val again = open()
-        assertEquals(first.view.copy(message = null, current = null), again.view.copy(current = null))
+        // The last position is not kept: the map waits for a new one.
+        assertNull(again.view.position)
+        assertEquals(first.view.copy(message = null, current = null, position = null), again.view.copy(current = null))
         assertEquals(90, again.view.penaltySeconds)
         val current = again.view.current!!
         assertTrue(current.unlocked)
