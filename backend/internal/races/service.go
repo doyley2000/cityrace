@@ -115,6 +115,10 @@ func (s *Service) Create(ctx context.Context, user uuid.UUID, mapID string, mapV
 	if id, ok := teams.Idempotent(ctx, s.pool, user, key, "createRace"); ok {
 		return s.Get(ctx, id, user)
 	}
+	// A race that ran out of time unseen is over: it must not count as the open one.
+	if err := s.timeOutOverdue(ctx, user); err != nil {
+		return Race{}, err
+	}
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -259,17 +263,10 @@ func (s *Service) Get(ctx context.Context, id, user uuid.UUID) (Race, error) {
 // the next page ("" on the last). status "" means every status. Races whose
 // time limit has passed are timed out first, so the statuses are the truth.
 func (s *Service) List(ctx context.Context, user uuid.UUID, status, cursor string, limit int) ([]Race, string, error) {
+	if err := s.timeOutOverdue(ctx, user); err != nil {
+		return nil, "", err
+	}
 	q := store.New(s.pool)
-	now := s.now()
-	overdue, err := q.ListOverdueRaces(ctx, store.ListOverdueRacesParams{Now: &now, UserID: user})
-	if err != nil {
-		return nil, "", fmt.Errorf("list overdue races: %w", err)
-	}
-	for _, id := range overdue {
-		if _, err := s.timeOut(ctx, id); err != nil {
-			return nil, "", fmt.Errorf("time out race: %w", err)
-		}
-	}
 	arg := store.ListRacesOfUserParams{UserID: user, Lim: int32(limit + 1)}
 	if status != "" {
 		arg.Status = &status
@@ -297,6 +294,22 @@ func (s *Service) List(ctx context.Context, user uuid.UUID, status, cursor strin
 		}
 	}
 	return out, next, nil
+}
+
+// timeOutOverdue closes the user's races whose time limit passed while nobody
+// asked for them. Time-outs are otherwise applied when a race is read.
+func (s *Service) timeOutOverdue(ctx context.Context, user uuid.UUID) error {
+	now := s.now()
+	overdue, err := store.New(s.pool).ListOverdueRaces(ctx, store.ListOverdueRacesParams{Now: &now, UserID: user})
+	if err != nil {
+		return fmt.Errorf("list overdue races: %w", err)
+	}
+	for _, id := range overdue {
+		if _, err := s.timeOut(ctx, id); err != nil {
+			return fmt.Errorf("time out race: %w", err)
+		}
+	}
+	return nil
 }
 
 // timeOut closes a race whose time limit has passed (finished_at = the limit).
