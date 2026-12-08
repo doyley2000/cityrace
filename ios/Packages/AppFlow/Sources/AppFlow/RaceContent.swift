@@ -41,6 +41,8 @@ public struct RaceContent: Sendable, Equatable {
     public let stops: [StopContent]
     public let breadcrumbIntervalSeconds: Int
     public let breadcrumbMinDistanceM: Double
+    /// `rules.telemetry.record_motion_activity`: whether the map wants to know how the racer moves.
+    public let recordMotion: Bool
 
     public struct NotAMapDocument: Error {}
 
@@ -69,7 +71,8 @@ public struct RaceContent: Sendable, Equatable {
             safetyNotes: text(map?["safety_notes"], locale),
             stops: stops,
             breadcrumbIntervalSeconds: int(telemetry?["breadcrumb_interval_seconds"]) ?? 10,
-            breadcrumbMinDistanceM: double(telemetry?["breadcrumb_min_distance_m"]) ?? 15
+            breadcrumbMinDistanceM: double(telemetry?["breadcrumb_min_distance_m"]) ?? 15,
+            recordMotion: telemetry?["record_motion_activity"] as? Bool ?? true
         )
     }
 

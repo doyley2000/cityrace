@@ -21,7 +21,9 @@ argument `-CityRaceAPIBaseURL https://...`. Sign in with Apple needs the capabil
 locally and use the email sign-in.
 
 The race screen shows a map (MapKit) with the stops that are no longer locked, the racer, and the
-teammates who share a position. During a race the app follows the racer only while it is on screen. The simulator has no camera, so
+teammates who share a position. During a race the app follows the racer only while it is on screen. On maps with
+movement rules it also asks Core Motion how the racer moves (walking, running, cycling, driving) and
+sends that with sync; the simulator has no motion data, so those rules stay quiet there. The simulator has no camera, so
 a photo challenge offers the photo library there; set a location with Features > Location to reach
 a stop, or use "I'm here" and skip.
 

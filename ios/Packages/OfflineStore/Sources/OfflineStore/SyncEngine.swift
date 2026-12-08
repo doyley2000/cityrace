@@ -13,6 +13,8 @@ public struct SyncSummary: Sendable, Equatable {
     public var synced = 0
     public var rejected: [RejectedEvent] = []
     public var breadcrumbs = 0
+    /// Motion segments sent.
+    public var motion = 0
     /// The server's latest `Race` snapshot (JSON), to reconcile the optimistic state from. Nil if nothing was sent.
     public var race: Data?
 }
@@ -39,8 +41,8 @@ public struct Backoff: Sendable, Equatable {
     }
 }
 
-/// Drains the outbox to the server: batches of at most 500 events and 2,000 breadcrumbs, oldest
-/// first. Sync is idempotent by `event_id`, so a batch that was sent but whose answer was lost is
+/// Drains the outbox to the server: batches of at most 500 events, 2,000 breadcrumbs and 2,000
+/// motion segments, oldest first. Sync is idempotent by `event_id`, so a batch that was sent but whose answer was lost is
 /// simply sent again (CLAUDE.md §4).
 ///
 /// It is an actor so two triggers (a new event, connectivity coming back) never send the same
@@ -52,10 +54,11 @@ public actor SyncEngine {
     private let deviceID: UUID
     private let eventBatch: Int
     private let breadcrumbBatch: Int
+    private let motionBatch: Int
 
     public init(
         database: OfflineDatabase, transport: any SyncTransport, deviceID: UUID, eventBatch: Int = 500,
-        breadcrumbBatch: Int = 2000
+        breadcrumbBatch: Int = 2000, motionBatch: Int = 2000
     ) {
         self.database = database
         self.outbox = GRDBOutbox(database: database)
@@ -63,6 +66,7 @@ public actor SyncEngine {
         self.deviceID = deviceID
         self.eventBatch = eventBatch
         self.breadcrumbBatch = breadcrumbBatch
+        self.motionBatch = motionBatch
     }
 
     private struct Response: Decodable {
@@ -94,7 +98,8 @@ public actor SyncEngine {
         while true {
             let events = try await outbox.pending(raceID: raceID, limit: eventBatch)
             let crumbs = try await database.pendingBreadcrumbs(raceID: raceID, limit: breadcrumbBatch)
-            if events.isEmpty && crumbs.isEmpty { return summary }
+            let motion = try await database.pendingMotion(raceID: raceID, limit: motionBatch)
+            if events.isEmpty && crumbs.isEmpty && motion.isEmpty { return summary }
 
             var request: [String: JSONValue] = [
                 "device_id": .string(key(deviceID)),
@@ -112,6 +117,15 @@ public actor SyncEngine {
                         return .object(fields)
                     })
             }
+            if !motion.isEmpty {
+                request["motion"] = .array(
+                    motion.map { _, segment in
+                        .object([
+                            "t_start": .int(segment.tStart), "t_end": .int(segment.tEnd),
+                            "activity": .string(segment.activity), "confidence": .string(segment.confidence),
+                        ])
+                    })
+            }
             let body = try await transport.sync(raceID: raceID, body: JSONValue.object(request).data())
             let response = try JSONDecoder().decode(Response.self, from: body)
 
@@ -120,10 +134,12 @@ public actor SyncEngine {
             try await outbox.markSynced(synced)
             try await outbox.markRejected(rejected)
             if let last = crumbs.last { try await database.markBreadcrumbsSynced(raceID: raceID, through: last.id) }
+            if let last = motion.last { try await database.markMotionSynced(raceID: raceID, through: last.id) }
 
             summary.synced += synced.count
             summary.rejected += rejected
             summary.breadcrumbs += crumbs.count
+            summary.motion += motion.count
             summary.race = try response.race?.data() ?? summary.race
 
             let sent = Set(events.map(\.id))

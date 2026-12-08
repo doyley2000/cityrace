@@ -41,6 +41,8 @@ public struct RaceDisplay: Sendable, Equatable {
     public var message: String?
     /// Milliseconds on the race clock when this was built; the clock on screen counts on from here.
     public var elapsedMs: Int64 = 0
+    /// The map wants to know how the racer moves (walking, running, cycling, driving).
+    public var recordsMotion = false
 }
 
 public struct StopLine: Sendable, Equatable, Identifiable {

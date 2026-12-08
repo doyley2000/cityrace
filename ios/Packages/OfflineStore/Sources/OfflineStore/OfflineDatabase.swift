@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// The on-device SQLite database: bundles, the outbox, breadcrumbs and race state (ADR-0002).
+/// The on-device SQLite database: bundles, the outbox, breadcrumbs, motion and race state (ADR-0002).
 ///
 /// Open one per app and share it; every store in this package takes it in its initialiser.
 public struct OfflineDatabase: Sendable {
@@ -72,6 +72,21 @@ public struct OfflineDatabase: Sendable {
                         race_id TEXT PRIMARY KEY NOT NULL,
                         state BLOB NOT NULL
                     );
+                    """)
+        }
+        migrator.registerMigration("2-motion") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE motion (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        race_id TEXT NOT NULL,
+                        t_start INTEGER NOT NULL,
+                        t_end INTEGER NOT NULL,
+                        activity TEXT NOT NULL,
+                        confidence TEXT NOT NULL,
+                        synced INTEGER NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX motion_by_race ON motion (race_id, synced, id);
                     """)
         }
         return migrator
@@ -170,6 +185,73 @@ extension OfflineDatabase {
         return try await writer.read { db in
             try Int.fetchOne(
                 db, sql: "SELECT COUNT(*) FROM breadcrumb WHERE race_id = ? AND synced = 0", arguments: [race]) ?? 0
+        }
+    }
+}
+
+// MARK: - Motion
+
+/// One stretch of a single activity (api.yaml `MotionSegment`). The server judges the map's
+/// movement rules from these; it keeps the first segment it sees for a start time, so a segment
+/// is stored only once it is finished.
+public struct MotionSegment: Sendable, Equatable {
+    /// Milliseconds on the monotonic clock since the race started.
+    public let tStart: Int64
+    public let tEnd: Int64
+    /// `stationary`, `walking`, `running`, `cycling`, `automotive` or `unknown`.
+    public let activity: String
+    /// `low`, `medium` or `high`.
+    public let confidence: String
+
+    public init(tStart: Int64, tEnd: Int64, activity: String, confidence: String) {
+        self.tStart = tStart
+        self.tEnd = tEnd
+        self.activity = activity
+        self.confidence = confidence
+    }
+}
+
+extension OfflineDatabase {
+    public func appendMotion(_ segment: MotionSegment, raceID: UUID) async throws {
+        let race = key(raceID)
+        try await writer.write { db in
+            try db.execute(
+                sql: "INSERT INTO motion (race_id, t_start, t_end, activity, confidence) VALUES (?, ?, ?, ?, ?)",
+                arguments: [race, segment.tStart, segment.tEnd, segment.activity, segment.confidence])
+        }
+    }
+
+    /// The oldest unsynced motion segments of a race, each with the row id to pass to `markMotionSynced`.
+    public func pendingMotion(raceID: UUID, limit: Int) async throws -> [(id: Int64, segment: MotionSegment)] {
+        let race = key(raceID)
+        return try await writer.read { db in
+            try Row.fetchAll(
+                db, sql: "SELECT * FROM motion WHERE race_id = ? AND synced = 0 ORDER BY id LIMIT ?",
+                arguments: [race, limit]
+            ).map { row in
+                (
+                    row["id"],
+                    MotionSegment(
+                        tStart: row["t_start"], tEnd: row["t_end"], activity: row["activity"],
+                        confidence: row["confidence"])
+                )
+            }
+        }
+    }
+
+    func markMotionSynced(raceID: UUID, through id: Int64) async throws {
+        let race = key(raceID)
+        try await writer.write { db in
+            try db.execute(sql: "UPDATE motion SET synced = 1 WHERE race_id = ? AND id <= ?", arguments: [race, id])
+        }
+    }
+
+    /// How many motion segments of a race are still waiting to be synced.
+    public func pendingMotionCount(raceID: UUID) async throws -> Int {
+        let race = key(raceID)
+        return try await writer.read { db in
+            try Int.fetchOne(
+                db, sql: "SELECT COUNT(*) FROM motion WHERE race_id = ? AND synced = 0", arguments: [race]) ?? 0
         }
     }
 }

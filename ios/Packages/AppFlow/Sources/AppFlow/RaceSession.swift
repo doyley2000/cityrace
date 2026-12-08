@@ -66,6 +66,7 @@ public actor RaceSession {
     private var lastCrumb: (point: Point, ms: Int64)?
     private var lastEventMs: Int64 = -1
     private var finishRetries = 0
+    private var motion = MotionTracker()
 
     /// What the screen shows now.
     public private(set) var display: RaceDisplay
@@ -114,7 +115,10 @@ public actor RaceSession {
             session.last = position
             session.recent.append((position, now))
             session.recent.removeAll { now - $0.ms > Self.recentMs }
-            if !session.over(now) {
+            if session.over(now) {
+                try await session.keep(session.motion.close(nowMs: session.raceEnd(now)))
+            } else {
+                try await session.keep(session.motion.tick(nowMs: now))
                 try await session.breadcrumb(position, now)
                 let fix = Fix(lat: position.lat, lng: position.lng, accuracyM: position.accuracyM)
                 let waiting = session.race.state.stops.filter {
@@ -136,6 +140,31 @@ public actor RaceSession {
             }
             return try await session.publish()
         }
+    }
+
+    /// What Core Motion says the racer is doing: one of the contract's `Activity` values, with
+    /// `low`, `medium` or `high` confidence. Kept as motion segments for the server, which judges
+    /// the map's movement rules; nothing is judged on the phone.
+    public func onActivity(_ activity: String, confidence: String) async throws {
+        try await exclusive { session in
+            guard session.content.recordMotion else { return }
+            let now = session.clock()
+            if session.over(now) {
+                try await session.keep(session.motion.close(nowMs: session.raceEnd(now)))
+            } else {
+                try await session.keep(session.motion.onActivity(activity, confidence: confidence, nowMs: now))
+            }
+        }
+    }
+
+    /// No motion is recorded past the end of the race.
+    private func raceEnd(_ now: Int64) -> Int64 {
+        let end = min(now, race.state.finishedMs ?? now)
+        return race.timeLimitMs > 0 ? min(end, race.timeLimitMs) : end
+    }
+
+    private func keep(_ segments: [MotionSegment]) async throws {
+        for segment in segments { try await database.appendMotion(segment, raceID: raceID) }
     }
 
     private func breadcrumb(_ position: Position, _ now: Int64) async throws {
@@ -472,6 +501,7 @@ public actor RaceSession {
         next.unsynced = try await outbox.pendingCount(raceID: raceID)
         next.message = message
         next.elapsedMs = state.finishedMs ?? now
+        next.recordsMotion = content.recordMotion
         display = next
         return next
     }

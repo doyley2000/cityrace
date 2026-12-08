@@ -211,6 +211,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = CityRace;
 				INFOPLIST_KEY_NSCameraUsageDescription = "CityRace uses the camera for photo challenges during a race.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CityRace uses your location to start a race at its start area and to check in at each stop.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "CityRace checks whether you are walking, running, cycling or driving, because some races only allow walking.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -239,6 +240,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = CityRace;
 				INFOPLIST_KEY_NSCameraUsageDescription = "CityRace uses the camera for photo challenges during a race.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CityRace uses your location to start a race at its start area and to check in at each stop.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "CityRace checks whether you are walking, running, cycling or driving, because some races only allow walking.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

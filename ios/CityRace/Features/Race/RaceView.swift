@@ -37,6 +37,13 @@ struct RaceView: View {
             let opened = await runner.run(race: racing, me: me, positions: RaceLocation.positions())
             if !opened && !Task.isCancelled { unreadable = true }
         }
+        // Maps with movement rules want to know how the racer moves; iOS asks for "Motion & Fitness" here.
+        .task(id: runner.display?.recordsMotion == true ? racing.raceID : "") {
+            guard runner.display?.recordsMotion == true else { return }
+            for await reading in RaceMotion.activities() {
+                await runner.onActivity(reading.activity, confidence: reading.confidence)
+            }
+        }
         .alert("Skip this stop?", isPresented: $confirmSkip) {
             Button("Skip", role: .destructive) {
                 Task { await runner.skip() }
