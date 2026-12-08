@@ -70,6 +70,10 @@ struct RaceView: View {
         }
         ErrorLine(state: model.state)
 
+        if display.finish == nil && !display.closed && !display.pins.isEmpty {
+            RaceMapView(pins: display.pins, teammates: RaceMap.teammates(runner.team, now: Date()))
+        }
+
         if let finish = display.finish {
             FinishView(
                 finish: finish,

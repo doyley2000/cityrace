@@ -458,6 +458,7 @@ public actor RaceSession {
                     penaltySeconds: $0.penaltySeconds)
             })
         next.current = over(now) ? nil : current().flatMap { currentStop($0, now) }
+        next.pins = pins(current: next.current?.id)
         next.penaltySeconds = state.penaltySeconds
         next.bonusSeconds = state.bonusSeconds
         next.skipPenaltySeconds = canSkip ? scoring.skipPenaltySeconds ?? Self.defaultSkip : nil
@@ -473,6 +474,21 @@ public actor RaceSession {
         next.elapsedMs = state.finishedMs ?? now
         display = next
         return next
+    }
+
+    private func pins(current: String?) -> [StopPin] {
+        let defaultRadius = race.definition.rules.verification.geofenceRadiusM ?? Self.defaultRadius
+        return race.state.stops.compactMap { progress in
+            guard progress.state != .locked, let stop = definition(progress.stopID) else { return nil }
+            return StopPin(
+                id: progress.stopID,
+                title: content.stop(progress.stopID)?.title ?? progress.stopID,
+                lat: stop.location.lat,
+                lng: stop.location.lng,
+                state: progress.state,
+                current: progress.stopID == current,
+                radiusM: stop.geofence.shape == "polygon" ? 0 : stop.geofence.radiusM ?? defaultRadius)
+        }
     }
 
     private func currentStop(_ progress: StopProgress, _ now: Int64) -> CurrentStop? {
@@ -520,6 +536,7 @@ public actor RaceSession {
     private static let defaultSkip = 600
     private static let defaultLookback = 120
     private static let defaultManualDistance = 300.0
+    private static let defaultRadius = 60.0
     private static let maxFinishRetries = 3
 
     private static func int(_ value: Any?) -> Int? { (value as? NSNumber)?.intValue }

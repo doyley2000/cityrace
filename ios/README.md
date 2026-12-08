@@ -20,7 +20,8 @@ argument `-CityRaceAPIBaseURL https://...`. Sign in with Apple needs the capabil
 (a paid developer team); without one, remove `CityRace/CityRace.entitlements` from the build settings
 locally and use the email sign-in.
 
-During a race the app follows the racer only while it is on screen. The simulator has no camera, so
+The race screen shows a map (MapKit) with the stops that are no longer locked, the racer, and the
+teammates who share a position. During a race the app follows the racer only while it is on screen. The simulator has no camera, so
 a photo challenge offers the photo library there; set a location with Features > Location to reach
 a stop, or use "I'm here" and skip.
 

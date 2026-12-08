@@ -24,6 +24,8 @@ public struct RaceDisplay: Sendable, Equatable {
     public var stops: [StopLine]
     /// The stop in play, or nil when there is none (finished, or waiting for the route to open).
     public var current: CurrentStop?
+    /// The stops the map shows: every one that is not locked any more.
+    public var pins: [StopPin] = []
     public var penaltySeconds = 0
     public var bonusSeconds = 0
     /// Seconds the skip button would cost, or nil when skipping is not possible.
