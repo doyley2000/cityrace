@@ -30,11 +30,37 @@ public struct TeamDisplay: Sendable, Equatable {
     public var teammates: [Teammate] = []
     /// Movement rules that fired during this race, newest last.
     public var notices: [String] = []
+    /// This racer lets the team see where they are. Their own switch.
+    public var sharing = true
 
-    public init(connected: Bool = false, teammates: [Teammate] = [], notices: [String] = []) {
+    public init(connected: Bool = false, teammates: [Teammate] = [], notices: [String] = [], sharing: Bool = true) {
         self.connected = connected
         self.teammates = teammates
         self.notices = notices
+        self.sharing = sharing
+    }
+}
+
+/// Remembers that the racer stopped sharing their position in a race, so that restarting the app
+/// does not quietly share it again.
+public protocol SharingChoice: Sendable {
+    func paused(raceID: String) -> Bool
+    func set(raceID: String, paused: Bool)
+}
+
+/// A `SharingChoice` that forgets when the process ends, for tests and previews.
+public final class MemorySharingChoice: SharingChoice, @unchecked Sendable {
+    private let lock = NSLock()
+    private var races: Set<String> = []
+
+    public init() {}
+
+    public func paused(raceID: String) -> Bool { lock.withLock { races.contains(raceID) } }
+
+    public func set(raceID: String, paused: Bool) {
+        lock.withLock {
+            if paused { races.insert(raceID) } else { races.remove(raceID) }
+        }
     }
 }
 
@@ -53,9 +79,16 @@ public final class TeamLink {
     private let newID: @Sendable () -> String
     private let pause: @Sendable (Int) async -> Void
     private let jitterMs: @Sendable () -> Int
+    private let choice: any SharingChoice
 
     private var position: Position?
     private var lastSeq: Int?
+    /// The race being served, and its socket once the server has welcomed us.
+    private var race: String?
+    private var live: (any RealtimeSocket)?
+    private var paused = false
+    /// The last position the team was sent.
+    private var shared: Position?
 
     /// - Parameter pause: waits that many milliseconds; tests make it faster.
     public init(
@@ -65,7 +98,8 @@ public final class TeamLink {
         now: @escaping @Sendable () -> Date = { Date() },
         newID: @escaping @Sendable () -> String = { UUIDv7.next().uuidString.lowercased() },
         pause: @escaping @Sendable (Int) async -> Void = { try? await Task.sleep(for: .milliseconds($0)) },
-        jitterMs: @escaping @Sendable () -> Int = { Int.random(in: 0..<500) }
+        jitterMs: @escaping @Sendable () -> Int = { Int.random(in: 0..<500) },
+        choice: any SharingChoice = MemorySharingChoice()
     ) {
         self.client = client
         self.connector = connector
@@ -74,6 +108,20 @@ public final class TeamLink {
         self.newID = newID
         self.pause = pause
         self.jitterMs = jitterMs
+        self.choice = choice
+    }
+
+    /// The racer's switch: let the team see where they are, or not. Off, no position leaves this
+    /// phone for the team and the server forgets the last one. The race itself is not affected:
+    /// check-ins and the route the map's rules ask for are still recorded.
+    public func setSharing(_ on: Bool) async {
+        guard let raceID = race else { return }
+        paused = !on
+        choice.set(raceID: raceID, paused: !on)
+        display.sharing = on
+        // The server dropped the last pin with the pause, so the next one is sent even if nobody moved.
+        if on { shared = nil }
+        await live?.send(RealtimeCodec.pinPause(id: newID(), at: now(), paused: !on))
     }
 
     /// This racer moved: the next pin carries it, and the distances to teammates follow.
@@ -92,11 +140,17 @@ public final class TeamLink {
         onRaceChanged: @escaping @MainActor @Sendable () async -> Void
     ) async {
         lastSeq = nil
+        paused = choice.paused(raceID: raceID)
+        race = raceID
         display = TeamDisplay(
             teammates: names.filter { $0.key != me }.sorted { $0.value < $1.value }.map {
                 Teammate(userID: $0.key, name: $0.value, presence: "offline")
-            })
-        defer { display = TeamDisplay() }
+            },
+            sharing: !paused)
+        defer {
+            race = nil
+            display = TeamDisplay()
+        }
         var failures = 0
         while !Task.isCancelled {
             switch await open(raceID) {
@@ -158,6 +212,9 @@ public final class TeamLink {
             case .welcome(let heartbeatSeconds, let pinMinIntervalSeconds):
                 welcomed = true
                 display.connected = true
+                // The server may remember another answer from before; this phone's switch is the truth.
+                await socket.send(RealtimeCodec.pinPause(id: newID(), at: now(), paused: paused))
+                live = socket
                 for timer in timers { timer.cancel() }
                 timers = [
                     Task { [weak self] in await self?.keepAlive(socket, everySeconds: heartbeatSeconds) },
@@ -200,6 +257,7 @@ public final class TeamLink {
                 break  // rate_limited and the like: the next pin is simply later
             }
         }
+        live = nil
         for timer in timers { timer.cancel() }
         await socket.close()
         return welcomed
@@ -213,11 +271,12 @@ public final class TeamLink {
         }
     }
 
-    /// Sends this racer's position at most once per interval, and only when it is new.
+    /// Sends this racer's position at most once per interval, only when it is new, and never while
+    /// sharing is off.
     private func sharePins(_ socket: any RealtimeSocket, everySeconds: Int) async {
-        var sent: Position?
+        shared = nil
         while !Task.isCancelled {
-            if let latest = position, latest != sent {
+            if !paused, let latest = position, latest != shared {
                 let pin = Pin(
                     lat: latest.lat,
                     lng: latest.lng,
@@ -226,7 +285,7 @@ public final class TeamLink {
                     capturedAt: latest.capturedAt
                 )
                 await socket.send(RealtimeCodec.pinUpdate(id: newID(), at: now(), pin: pin))
-                sent = latest
+                shared = latest
             }
             await pause(everySeconds * 1000)
         }

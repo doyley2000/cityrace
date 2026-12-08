@@ -59,3 +59,21 @@ struct UserDefaultsActiveRaceStore: ActiveRaceStore {
         }
     }
 }
+
+/// The race in which the racer stopped sharing their position, kept across launches. One race is in
+/// play at a time, so one id is all there is to keep.
+struct UserDefaultsSharingChoice: SharingChoice {
+    private static let key = "CityRacePausedSharingRace"
+
+    func paused(raceID: String) -> Bool {
+        UserDefaults.standard.string(forKey: Self.key) == raceID
+    }
+
+    func set(raceID: String, paused: Bool) {
+        if paused {
+            UserDefaults.standard.set(raceID, forKey: Self.key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.key)
+        }
+    }
+}
