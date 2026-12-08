@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { Link } from 'react-router'
 import { problemMessage } from '../../../api/client'
 import { validateMap } from '../../../lib/schema'
 import { AssetsPanel } from '../../assets/AssetsPanel'
@@ -98,6 +99,11 @@ function Editor(props: { map: AdminMap; etag: string; onReload: () => unknown })
           <button onClick={doSave} disabled={!dirty || save.isPending || stale}>
             Save draft
           </button>
+          {dirty ? (
+            <span className="muted">Save to publish</span>
+          ) : (
+            <Link to={`/maps/${map.map_id}/publish`}>Publish…</Link>
+          )}
         </div>
       </header>
       {save.isError && (
