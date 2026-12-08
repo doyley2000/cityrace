@@ -14,6 +14,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/bundles"
+	"github.com/doyley2000/cityrace/backend/internal/leaderboard"
 	"github.com/doyley2000/cityrace/backend/internal/mapdef"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/config"
@@ -73,16 +74,17 @@ func run() error {
 	assetSvc := assets.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketAssets))
 	handler, err := server.New(server.Deps{
 		Log: log, DB: pool, Version: version,
-		Auth:     authSvc,
-		Apple:    auth.NewOIDCVerifier(ctx, auth.AppleConfig(cfg.AppleAudiences)),
-		Google:   auth.NewOIDCVerifier(ctx, auth.GoogleConfig(cfg.GoogleAudiences)),
-		DevLogin: cfg.DevLoginEnabled,
-		Maps:     maps.NewService(pool, validator, assetSvc),
-		Assets:   assetSvc,
-		Bundles:  bundles.NewService(pool, assetSvc.Bucket()),
-		Teams:    teams.NewService(pool),
-		Races:    races.NewService(pool),
-		Sync:     racesync.NewService(pool),
+		Auth:        authSvc,
+		Apple:       auth.NewOIDCVerifier(ctx, auth.AppleConfig(cfg.AppleAudiences)),
+		Google:      auth.NewOIDCVerifier(ctx, auth.GoogleConfig(cfg.GoogleAudiences)),
+		DevLogin:    cfg.DevLoginEnabled,
+		Maps:        maps.NewService(pool, validator, assetSvc),
+		Assets:      assetSvc,
+		Bundles:     bundles.NewService(pool, assetSvc.Bucket()),
+		Teams:       teams.NewService(pool),
+		Races:       races.NewService(pool),
+		Sync:        racesync.NewService(pool),
+		Leaderboard: leaderboard.NewService(pool),
 	})
 	if err != nil {
 		return err

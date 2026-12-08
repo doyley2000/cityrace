@@ -20,6 +20,7 @@ func (a *authHarness) setClock(rfc3339 string) {
 	}
 	a.races.SetClock(func() time.Time { return at })
 	a.sync.SetClock(func() time.Time { return at })
+	a.boards.SetClock(func() time.Time { return at })
 }
 
 // me returns the caller's user id.

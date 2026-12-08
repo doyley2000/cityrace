@@ -20,6 +20,7 @@ import (
 
 	"github.com/doyley2000/cityrace/backend/internal/engine"
 	"github.com/doyley2000/cityrace/backend/internal/geo"
+	"github.com/doyley2000/cityrace/backend/internal/leaderboard"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 	racestore "github.com/doyley2000/cityrace/backend/internal/races/store"
 	"github.com/doyley2000/cityrace/backend/internal/sync/store"
@@ -209,7 +210,7 @@ func (s *Service) Sync(ctx context.Context, raceID, user uuid.UUID, req Request)
 		if race.Status == "in_progress" {
 			eng.Apply(engine.Event{Type: engine.Refresh, MonotonicMs: min(elapsed.Milliseconds(), eng.TimeLimitMs()), Active: active})
 		}
-		if err := settle(ctx, tx, race, eng, now); err != nil {
+		if err := settle(ctx, tx, race, eng, v.Document, len(present), now); err != nil {
 			return err
 		}
 		state, err := json.Marshal(eng.State)
@@ -302,7 +303,7 @@ func (s *Service) engineEvent(ev Event, user uuid.UUID, doc view, present []stor
 // settle moves the race row to its outcome: finished when the engine has an
 // accepted finish (also for a race already timed out, so a finish uploaded
 // late from the subway still counts), timed out when the limit has passed.
-func settle(ctx context.Context, tx pgx.Tx, race racestore.Race, eng *engine.Race, now time.Time) error {
+func settle(ctx context.Context, tx pgx.Tx, race racestore.Race, eng *engine.Race, doc []byte, racers int, now time.Time) error {
 	q := store.New(tx)
 	var status string
 	var at time.Time
@@ -316,6 +317,13 @@ func settle(ctx context.Context, tx pgx.Tx, race racestore.Race, eng *engine.Rac
 	}
 	if err := q.SetOutcome(ctx, store.SetOutcomeParams{ID: race.ID, Status: status, FinishedAt: &at}); err != nil {
 		return err
+	}
+	if status == "finished" {
+		f := leaderboard.Finished{RaceID: race.ID, MapID: race.MapID, MapVersion: race.MapVersion, TeamID: race.TeamID,
+			Racer: race.CreatedBy, MemberCount: racers, FinishedAt: at}
+		if err := leaderboard.Record(ctx, tx, f, doc, &eng.State); err != nil {
+			return fmt.Errorf("record leaderboard entry: %w", err)
+		}
 	}
 	if race.TeamID == nil || race.Status != "in_progress" {
 		return nil

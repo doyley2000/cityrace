@@ -7,6 +7,7 @@
 package engine
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -626,4 +627,34 @@ func (s *State) RawSeconds() int { return scoring.RawSeconds(or(s.FinishedMs, 0)
 
 func (s *State) AdjustedSeconds() int {
 	return scoring.Adjusted(s.RawSeconds(), s.PenaltySeconds(), s.BonusSeconds)
+}
+
+// Split is the time a stop was completed at.
+type Split struct {
+	StopID         string
+	ElapsedSeconds int // from race start
+	SplitSeconds   int // from the previous completion (from the start for the first)
+}
+
+// Splits lists the completed stops in the order they were completed.
+func (s *State) Splits() []Split {
+	type done struct {
+		id string
+		ms int64
+	}
+	var ds []done
+	for _, st := range s.Stops {
+		if st.State == Completed && st.CompletedMs != nil {
+			ds = append(ds, done{st.StopID, *st.CompletedMs})
+		}
+	}
+	slices.SortStableFunc(ds, func(a, b done) int { return cmp.Compare(a.ms, b.ms) })
+	out := make([]Split, len(ds))
+	prev := 0
+	for i, d := range ds {
+		at := scoring.RawSeconds(d.ms)
+		out[i] = Split{StopID: d.id, ElapsedSeconds: at, SplitSeconds: at - prev}
+		prev = at
+	}
+	return out
 }

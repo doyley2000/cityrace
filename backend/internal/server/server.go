@@ -18,6 +18,7 @@ import (
 	"github.com/doyley2000/cityrace/backend/internal/assets"
 	"github.com/doyley2000/cityrace/backend/internal/auth"
 	"github.com/doyley2000/cityrace/backend/internal/bundles"
+	"github.com/doyley2000/cityrace/backend/internal/leaderboard"
 	"github.com/doyley2000/cityrace/backend/internal/maps"
 	"github.com/doyley2000/cityrace/backend/internal/platform/httpx"
 	"github.com/doyley2000/cityrace/backend/internal/races"
@@ -46,6 +47,8 @@ type Deps struct {
 	Teams   *teams.Service    // team lobbies (B4)
 	Races   *races.Service    // race lifecycle (B4)
 	Sync    *racesync.Service // offline outbox ingest (B5)
+
+	Leaderboard *leaderboard.Service // rankings and results (B7)
 }
 
 // maxBodyBytes caps a request body after decompression. The largest request is
