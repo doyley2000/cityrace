@@ -54,6 +54,15 @@ func (q *Queries) CreateMedia(ctx context.Context, arg CreateMediaParams) error 
 	return err
 }
 
+const deleteMedia = `-- name: DeleteMedia :exec
+DELETE FROM race_media WHERE media_id = $1
+`
+
+func (q *Queries) DeleteMedia(ctx context.Context, mediaID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteMedia, mediaID)
+	return err
+}
+
 const getMedia = `-- name: GetMedia :one
 SELECT media_id, race_id, user_id, kind, mime_type, bytes, sha256, storage_key, status FROM race_media WHERE media_id = $1
 `
@@ -85,6 +94,39 @@ func (q *Queries) GetMedia(ctx context.Context, mediaID uuid.UUID) (GetMediaRow,
 		&i.Status,
 	)
 	return i, err
+}
+
+const listDeletedUsersMedia = `-- name: ListDeletedUsersMedia :many
+SELECT m.media_id, m.storage_key FROM race_media m JOIN users u ON u.id = m.user_id
+WHERE u.deleted_at IS NOT NULL
+ORDER BY m.created_at, m.media_id
+LIMIT $1
+`
+
+type ListDeletedUsersMediaRow struct {
+	MediaID    uuid.UUID
+	StorageKey string
+}
+
+// Photos of accounts that have been deleted, oldest first, for the purge.
+func (q *Queries) ListDeletedUsersMedia(ctx context.Context, lim int32) ([]ListDeletedUsersMediaRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedUsersMedia, lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDeletedUsersMediaRow
+	for rows.Next() {
+		var i ListDeletedUsersMediaRow
+		if err := rows.Scan(&i.MediaID, &i.StorageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markUploaded = `-- name: MarkUploaded :exec

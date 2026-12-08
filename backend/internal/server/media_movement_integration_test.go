@@ -272,3 +272,101 @@ func TestTelemetryPurge(t *testing.T) {
 		t.Errorf("second purge: %+v %v", n, err)
 	}
 }
+
+// uploadPhoto asks for a slot for a new race photo and uploads it; it returns the object's key.
+func (a *authHarness) uploadPhoto(token, race string) string {
+	a.t.Helper()
+	photo := bytes.Repeat([]byte("jpeg"), 64)
+	sum := sha256.Sum256(photo)
+	code, slot := a.do("POST", "/v1/races/"+race+"/media", token, mustMarshal(a.t, map[string]any{
+		"media_id": newID(), "kind": "challenge_photo", "mime_type": "image/jpeg", "bytes": len(photo),
+		"sha256": hex.EncodeToString(sum[:]), "stop_id": stopAtlas, "captured_at": noonInNY,
+	}))
+	if code != 201 {
+		a.t.Fatalf("slot: %d %v", code, slot)
+	}
+	req, err := http.NewRequestWithContext(a.t.Context(), http.MethodPut, str(slot, "url"), bytes.NewReader(photo))
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	for k, v := range slot["headers"].(map[string]any) {
+		req.Header.Set(k, v.(string))
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != 200 {
+		a.t.Fatalf("upload: %d", res.StatusCode)
+	}
+	return str(slot, "storage_key")
+}
+
+// Deleting an account takes its telemetry and its race photos with it at the
+// next purge (the contract promises 30 days); everybody else's stay.
+func TestDeletedAccountPurge(t *testing.T) {
+	a := newAuthHarness(t, true)
+	a.publishSeed(a.signIn("editor@example.com", "editor"))
+	a.setClock(noonInNY)
+	eve, eveRace := a.soloRace("eve@example.com")
+	bob, bobRace := a.soloRace("bob@example.com")
+	a.setClock(halfPastNoon)
+	a.syncTelemetry(eve, eveRace, newID(), nil, crumbs(10, 60, 1.2), []map[string]any{motion(10, 60, "walking", "high")})
+	a.syncTelemetry(bob, bobRace, newID(), nil, crumbs(10, 40, 1.2), []map[string]any{motion(10, 40, "walking", "high")})
+	eveKey, bobKey := a.uploadPhoto(eve, eveRace), a.uploadPhoto(bob, bobRace)
+	bucket := a.assets.Bucket()
+
+	count := func(table, raceID string) (n int) {
+		t.Helper()
+		if err := a.pool.QueryRow(t.Context(), "SELECT count(*) FROM "+table+" WHERE race_id = $1", raceID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count("race_breadcrumbs", eveRace) != 6 || count("race_motion", eveRace) != 1 || count("race_media", eveRace) != 1 {
+		t.Fatalf("before: %d breadcrumbs, %d motion, %d media", count("race_breadcrumbs", eveRace), count("race_motion", eveRace), count("race_media", eveRace))
+	}
+	// Nobody is deleted yet: nothing goes.
+	if n, err := a.sync.Purge(t.Context()); err != nil || n != (racesync.Purged{}) {
+		t.Fatalf("purge with no deleted account: %+v %v", n, err)
+	}
+	if n, err := a.media.PurgeDeleted(t.Context()); err != nil || n != 0 {
+		t.Fatalf("media purge with no deleted account: %d %v", n, err)
+	}
+
+	if code, _ := a.do("DELETE", "/v1/me", eve, ""); code != 202 {
+		t.Fatalf("delete account: %d", code)
+	}
+	n, err := a.sync.Purge(t.Context())
+	if err != nil || n.Breadcrumbs != 6 || n.Motion != 1 || n.Locations != 1 {
+		t.Fatalf("purge after deletion: %+v %v", n, err)
+	}
+	if photos, err := a.media.PurgeDeleted(t.Context()); err != nil || photos != 1 {
+		t.Fatalf("media purge after deletion: %d %v", photos, err)
+	}
+	if count("race_breadcrumbs", eveRace) != 0 || count("race_motion", eveRace) != 0 || count("race_media", eveRace) != 0 {
+		t.Error("the deleted account's telemetry or photo rows survived")
+	}
+	if _, err := bucket.Size(t.Context(), eveKey); err == nil {
+		t.Error("the deleted account's photo is still in the bucket")
+	}
+	// The race itself stays (leaderboards keep an anonymised row), and so does everything of bob's.
+	var races int
+	if err := a.pool.QueryRow(t.Context(), "SELECT count(*) FROM races WHERE id = $1", eveRace).Scan(&races); err != nil || races != 1 {
+		t.Errorf("the deleted account's race: %d %v", races, err)
+	}
+	if count("race_breadcrumbs", bobRace) != 4 || count("race_motion", bobRace) != 1 || count("race_media", bobRace) != 1 {
+		t.Error("another racer's data was purged")
+	}
+	if _, err := bucket.Size(t.Context(), bobKey); err != nil {
+		t.Errorf("another racer's photo: %v", err)
+	}
+	// A second pass finds nothing more.
+	if n, err := a.sync.Purge(t.Context()); err != nil || n != (racesync.Purged{}) {
+		t.Errorf("second purge: %+v %v", n, err)
+	}
+	if photos, err := a.media.PurgeDeleted(t.Context()); err != nil || photos != 0 {
+		t.Errorf("second media purge: %d %v", photos, err)
+	}
+}

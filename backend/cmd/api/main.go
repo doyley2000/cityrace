@@ -88,6 +88,7 @@ func run() error {
 
 	assetSvc := assets.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketAssets))
 	raceSvc, syncSvc := races.NewService(pool), racesync.NewService(pool)
+	mediaSvc := media.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketMedia), raceSvc)
 	var webAdmin fs.FS
 	if cfg.WebAdminDir != "" {
 		if _, err := os.Stat(filepath.Join(cfg.WebAdminDir, "index.html")); err != nil {
@@ -108,7 +109,7 @@ func run() error {
 		Races:       raceSvc,
 		Sync:        syncSvc,
 		Leaderboard: leaderboard.NewService(pool),
-		Media:       media.NewService(pool, s3.New(cfg.S3, cfg.S3.BucketMedia), raceSvc),
+		Media:       mediaSvc,
 		Realtime:    realtime.NewHub(raceSvc, syncSvc),
 		PublicURL:   cfg.PublicURL,
 		WebAdmin:    webAdmin,
@@ -125,7 +126,7 @@ func run() error {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	go purgeTelemetry(ctx, log, syncSvc)
+	go purge(ctx, log, syncSvc, mediaSvc)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -148,13 +149,15 @@ func run() error {
 	return srv.Shutdown(shutdownCtx)
 }
 
-// purgeInterval is how often expired telemetry is deleted. Retention is counted
-// in days, so a few hours of slack is immaterial.
+// purgeInterval is how often expired telemetry and deleted accounts' data are
+// removed. Retention is counted in days (30 for a deleted account, by the
+// contract), so a few hours of slack is immaterial.
 const purgeInterval = 6 * time.Hour
 
-// purgeTelemetry deletes telemetry past its retention at start and then every
-// purgeInterval, until ctx ends. A failed pass is logged and retried next time.
-func purgeTelemetry(ctx context.Context, log *slog.Logger, sync *racesync.Service) {
+// purge deletes telemetry past its retention, and the telemetry and race
+// photos of deleted accounts, at start and then every purgeInterval, until ctx
+// ends. A failed pass is logged and retried next time.
+func purge(ctx context.Context, log *slog.Logger, sync *racesync.Service, photos *media.Service) {
 	t := time.NewTicker(purgeInterval)
 	defer t.Stop()
 	for {
@@ -162,6 +165,11 @@ func purgeTelemetry(ctx context.Context, log *slog.Logger, sync *racesync.Servic
 			log.ErrorContext(ctx, "telemetry purge failed", "err", err)
 		} else if n != (racesync.Purged{}) {
 			log.InfoContext(ctx, "telemetry purged", "breadcrumbs", n.Breadcrumbs, "motion", n.Motion, "locations", n.Locations)
+		}
+		if n, err := photos.PurgeDeleted(ctx); err != nil {
+			log.ErrorContext(ctx, "media purge failed", "err", err, "purged", n)
+		} else if n > 0 {
+			log.InfoContext(ctx, "deleted accounts' media purged", "photos", n)
 		}
 		select {
 		case <-ctx.Done():

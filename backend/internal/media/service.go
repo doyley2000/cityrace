@@ -145,3 +145,27 @@ func (s *Service) CreateUpload(ctx context.Context, user, raceID uuid.UUID, in U
 	}
 	return Slot{MediaID: in.MediaID, StorageKey: key, PutURL: put}, nil
 }
+
+// purgeBatch is how many photos one PurgeDeleted pass removes at most; the
+// rest waits for the next pass.
+const purgeBatch = 500
+
+// PurgeDeleted removes the race photos of deleted accounts: the object first,
+// then its row, so a failure leaves the row to try again. It returns how many
+// photos went.
+func (s *Service) PurgeDeleted(ctx context.Context) (int, error) {
+	q := store.New(s.pool)
+	rows, err := q.ListDeletedUsersMedia(ctx, purgeBatch)
+	if err != nil {
+		return 0, fmt.Errorf("list deleted accounts' media: %w", err)
+	}
+	for i, m := range rows {
+		if err := s.bucket.Delete(ctx, m.StorageKey); err != nil {
+			return i, err
+		}
+		if err := q.DeleteMedia(ctx, m.MediaID); err != nil {
+			return i, fmt.Errorf("delete media row: %w", err)
+		}
+	}
+	return len(rows), nil
+}

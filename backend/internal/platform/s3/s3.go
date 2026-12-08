@@ -132,6 +132,14 @@ func (c *Client) Put(ctx context.Context, key, contentType string, body []byte) 
 	return nil
 }
 
+// Delete removes an object. Deleting one that is not there is not an error.
+func (c *Client) Delete(ctx context.Context, key string) error {
+	if _, err := c.s3.DeleteObject(ctx, &awss3.DeleteObjectInput{Bucket: &c.bucket, Key: &key}); err != nil {
+		return fmt.Errorf("delete %s: %w", key, err)
+	}
+	return nil
+}
+
 func notFound(err error, op string) error {
 	var ae smithy.APIError
 	if errors.As(err, &ae) && (ae.ErrorCode() == "NotFound" || ae.ErrorCode() == "NoSuchKey") {

@@ -354,6 +354,45 @@ func (q *Queries) PurgeBreadcrumbs(ctx context.Context, now time.Time) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const purgeDeletedBreadcrumbs = `-- name: PurgeDeletedBreadcrumbs :execrows
+DELETE FROM race_breadcrumbs b USING users u WHERE b.user_id = u.id AND u.deleted_at IS NOT NULL
+`
+
+// A deleted account's telemetry goes at the next purge, whatever the map's retention.
+func (q *Queries) PurgeDeletedBreadcrumbs(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeDeletedBreadcrumbs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeDeletedLastLocations = `-- name: PurgeDeletedLastLocations :execrows
+UPDATE race_participants p SET last_location = NULL, last_location_at = NULL
+FROM users u
+WHERE p.user_id = u.id AND u.deleted_at IS NOT NULL AND p.last_location IS NOT NULL
+`
+
+func (q *Queries) PurgeDeletedLastLocations(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeDeletedLastLocations)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeDeletedMotion = `-- name: PurgeDeletedMotion :execrows
+DELETE FROM race_motion m USING users u WHERE m.user_id = u.id AND u.deleted_at IS NOT NULL
+`
+
+func (q *Queries) PurgeDeletedMotion(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeDeletedMotion)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeLastLocations = `-- name: PurgeLastLocations :execrows
 UPDATE race_participants p SET last_location = NULL, last_location_at = NULL
 FROM races r, map_versions v

@@ -96,3 +96,15 @@ FROM races r, map_versions v
 WHERE p.race_id = r.id AND v.map_id = r.map_id AND v.version = r.map_version AND p.last_location IS NOT NULL
   AND COALESCE(r.finished_at, r.time_limit_at, r.started_at, r.created_at)
       + make_interval(days => COALESCE((v.document #>> '{rules,telemetry,retain_days}')::int, 90)) < @now::timestamptz;
+
+-- name: PurgeDeletedBreadcrumbs :execrows
+-- A deleted account's telemetry goes at the next purge, whatever the map's retention.
+DELETE FROM race_breadcrumbs b USING users u WHERE b.user_id = u.id AND u.deleted_at IS NOT NULL;
+
+-- name: PurgeDeletedMotion :execrows
+DELETE FROM race_motion m USING users u WHERE m.user_id = u.id AND u.deleted_at IS NOT NULL;
+
+-- name: PurgeDeletedLastLocations :execrows
+UPDATE race_participants p SET last_location = NULL, last_location_at = NULL
+FROM users u
+WHERE p.user_id = u.id AND u.deleted_at IS NOT NULL AND p.last_location IS NOT NULL;
