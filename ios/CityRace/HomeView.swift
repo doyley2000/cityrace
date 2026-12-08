@@ -10,7 +10,7 @@ struct HomeView: View {
             Text("Race the city. Learn its stories.")
                 .font(.body)
                 .foregroundStyle(.secondary)
-            Text("Map schema v\(RaceEngine.schemaMajorVersion)")
+            Text("Map schema v\(RaceEngineInfo.schemaMajorVersion)")
                 .font(.footnote)
                 .foregroundStyle(.tertiary)
         }
