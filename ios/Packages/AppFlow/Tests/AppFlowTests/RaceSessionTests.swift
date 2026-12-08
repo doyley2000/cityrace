@@ -426,3 +426,72 @@ struct RaceHarness {
     #expect(Set(ids).count == 50)
     #expect(ids == ids.sorted())
 }
+
+@Test func aStopTellsItsStoryOnArrivalAndGivesItsRewardWhenItIsDone() async throws {
+    let harness = try RaceHarness()
+    let session = try await harness.open()
+    // Nothing of the story is shown on the way there.
+    var view = await session.display
+    #expect(view.current?.arrival.isEmpty == true)
+    #expect(view.reward == nil)
+
+    view = try await harness.arrive(session, harness.clockStop)
+    let audio = try #require(view.current?.arrival.first)
+    #expect(view.current?.arrival.count == 1)
+    #expect(audio.type == StoryCard.audio)
+    #expect(audio.heading == "Listen: a ceiling full of backwards stars")
+    #expect(audio.assetID == "audio-grand-central-intro")
+    #expect(audio.mimeType == "audio/mp4")
+    #expect(audio.description?.hasPrefix("Welcome to Grand Central Terminal") == true)
+    #expect(!audio.autoplay)
+
+    // A wrong answer earns nothing; the right one brings the stop's completion cards.
+    #expect(try await session.answer(text: "five").reward == nil)
+    harness.clock.now += 1_000
+    let reward = try #require(try await session.answer(text: "4").reward)
+    #expect(reward.stopID == "grand-central-clock")
+    #expect(reward.cards.map(\.type) == [StoryCard.text])
+    #expect(reward.cards.first?.body?.hasPrefix("Each face is made of opal") == true)
+    // It stays while the racer walks on, and survives nothing else: a reopened race shows none.
+    harness.clock.now += 1_000
+    #expect(try await session.onPosition(RaceHarness.at(40.7530, -73.9790)).reward == reward)
+    let reopened = try await harness.open()
+    #expect(await reopened.display.reward == nil)
+
+    // Arriving at the next stop puts its story in the place of the last reward.
+    view = try await harness.arrive(session, harness.lions)
+    #expect(view.reward == nil)
+    #expect(view.current?.arrival.first?.heading == "Guardians of the stacks")
+
+    // The racer can also put a reward away.
+    harness.clock.now += 1_000
+    #expect(try await session.answer(choiceID: "patience-fortitude").reward?.stopID == "nypl-lions")
+    #expect(try await session.dismissReward().reward == nil)
+
+    // A skipped stop gives nothing.
+    harness.clock.now += 1_000
+    #expect(try await session.skip().reward == nil)
+}
+
+@Test func cardsThisBuildCannotShowAreLeftOut() throws {
+    let document = """
+        {"map": {"default_locale": "en-US"},
+         "assets": [{"id": "pic", "kind": "image", "mime_type": "image/jpeg", "alt_text": {"en-US": "A lion."}}],
+         "stops": [{"id": "s1", "title": "One", "challenge": {"type": "photo"},
+           "arrival_cards": [
+             {"type": "image", "asset_id": "pic", "caption": {"en-US": "Patience"}},
+             {"type": "hologram", "asset_id": "pic"},
+             {"type": "text"},
+             {"type": "audio", "asset_id": "gone", "autoplay": true}
+           ]}]}
+        """
+    let stop = try #require(try RaceContent.parse(Data(document.utf8)).stops.first)
+    #expect(
+        stop.arrival == [
+            StoryCard(
+                type: StoryCard.image, body: "Patience", assetID: "pic", mimeType: "image/jpeg", description: "A lion."),
+            // An asset the bundle does not list still makes a card; it just has no file to show.
+            StoryCard(type: StoryCard.audio, assetID: "gone", autoplay: true),
+        ])
+    #expect(stop.completion.isEmpty)
+}

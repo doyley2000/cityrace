@@ -81,6 +81,20 @@ struct RaceView: View {
             RaceMapView(pins: display.pins, teammates: RaceMap.teammates(runner.team, now: Date()))
         }
 
+        if let reward = display.reward {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("\(reward.title): done")
+                    .font(.headline)
+                StoryCardsView(cards: reward.cards, runner: runner)
+                Button("Put away") {
+                    Task { await runner.dismissReward() }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        }
+
         if let finish = display.finish {
             FinishView(
                 finish: finish,
@@ -173,6 +187,9 @@ private struct StopCard: View {
             Text(stop.title)
                 .font(.title2.bold())
             if let challenge = stop.challenge {
+                if !stop.arrival.isEmpty {
+                    StoryCardsView(cards: stop.arrival, runner: runner)
+                }
                 ChallengeView(runner: runner, challenge: challenge, stopID: stop.id)
             } else {
                 finding
