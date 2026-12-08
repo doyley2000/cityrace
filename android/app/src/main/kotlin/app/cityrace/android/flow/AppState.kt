@@ -47,14 +47,18 @@ sealed interface Screen {
         val canStart: Boolean get() = raceId != null && isCaptain && download is Download.Ready && everyoneReady
     }
 
-    /** The clock is running; the race screen plays it. [users] are the racers of this race (one when solo). */
+    /**
+     * The clock is running; the race screen plays it. [users] are the racers of this race (one when
+     * solo) and [names] their display names by user id, for the team's live pins.
+     */
     data class Racing(
         val raceId: String,
         val mapId: String,
         val mapVersion: Int,
         val mapTitle: String,
         val startedAt: Instant?,
-        val users: List<String> = emptyList()
+        val users: List<String> = emptyList(),
+        val names: Map<String, String> = emptyMap()
     ) : Screen
 
     /** After the finish: what the server made of [race]. [stopTitles] names the stops of the splits. */

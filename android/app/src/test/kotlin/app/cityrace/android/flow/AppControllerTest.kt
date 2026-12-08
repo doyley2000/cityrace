@@ -107,7 +107,8 @@ class AppControllerTest {
         assertTrue(server.log.indexOf("POST /v1/races") < server.log.indexOf("PUT /v1/teams/team-1/ready"))
 
         app.start(here)
-        assertTrue(app.state.value.screen is Screen.Racing)
+        // The teammates' names travel with the race, for the live pins on the race screen.
+        assertEquals(mapOf("user-me" to "Me"), (app.state.value.screen as Screen.Racing).names)
     }
 
     @Test

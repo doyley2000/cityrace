@@ -33,9 +33,14 @@ class RaceRunner(
     /** Asks for a sync as soon as there is a connection again (WorkManager in the app). */
     private val retryLater: (raceId: String) -> Unit,
     private val monotonicMs: () -> Long,
-    private val wallMs: () -> Long = System::currentTimeMillis
+    private val wallMs: () -> Long = System::currentTimeMillis,
+    /** Live pins between teammates; null where there is no socket (tests of the race alone). */
+    private val teamLink: TeamLink? = null
 ) {
     private val mutable = MutableStateFlow<RaceView?>(null)
+
+    /** Where the teammates are, while a team race is on screen. Empty for a solo race. */
+    val team: StateFlow<TeamView> = teamLink?.state ?: MutableStateFlow(TeamView())
 
     /** The race on screen; null while none is open. */
     val view: StateFlow<RaceView?> = mutable
@@ -74,7 +79,14 @@ class RaceRunner(
         try {
             coroutineScope {
                 launch { opened.state.collect { mutable.value = it } }
-                launch { positions.collect { opened.onPosition(it) } }
+                launch {
+                    positions.collect {
+                        opened.onPosition(it)
+                        teamLink?.onPosition(it)
+                    }
+                }
+                // The socket only carries pins and "something changed": every fact still comes from sync.
+                if (teamLink != null && race.users.size > 1) launch { teamLink.run(race.raceId, me, race.names) { syncNow() } }
                 // Teammates' progress and a race ended by the server arrive by asking.
                 val every = if (race.users.size > 1) TEAM_POLL_MS else SOLO_POLL_MS
                 launch {

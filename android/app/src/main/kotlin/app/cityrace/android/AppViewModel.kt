@@ -8,6 +8,7 @@ import app.cityrace.android.flow.Screen
 import app.cityrace.android.race.Position
 import app.cityrace.android.race.RaceRunner
 import app.cityrace.android.race.RaceView
+import app.cityrace.android.race.TeamView
 import app.cityrace.api.Fix
 import app.cityrace.api.MapCard
 import app.cityrace.location.LocationSource
@@ -33,6 +34,9 @@ class AppViewModel @Inject constructor(
 
     /** The race in play, while the flow is on the race screen. */
     val race: StateFlow<RaceView?> = runner.view
+
+    /** Where the teammates are, while a team race is on screen. */
+    val team: StateFlow<TeamView> = runner.team
 
     /** An invite code from a link that arrived before the player was signed in. */
     private var pendingInvite: String? = null

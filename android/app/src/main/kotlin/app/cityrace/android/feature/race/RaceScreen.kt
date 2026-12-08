@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cityrace.android.AppViewModel
+import app.cityrace.android.feature.team.TeamSection
 import app.cityrace.android.flow.AppState
 import app.cityrace.android.flow.Screen
 import app.cityrace.android.race.ChallengeView
@@ -41,6 +43,7 @@ import app.cityrace.android.race.Finish
 import app.cityrace.android.race.RaceView
 import app.cityrace.android.ui.ErrorLine
 import app.cityrace.engine.StopState
+import java.time.Instant
 import kotlinx.coroutines.delay
 
 /**
@@ -57,6 +60,7 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
         }
     }
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
+    val team by actions.team.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(text = race.title.ifEmpty { screen.mapTitle }, style = MaterialTheme.typography.titleMedium)
@@ -83,6 +87,9 @@ fun RaceScreen(state: AppState, screen: Screen.Racing, race: RaceView, actions: 
             race.timeLimitSeconds > 0 && elapsedMs / 1000 >= race.timeLimitSeconds -> Ended("Time is up.", onDone = actions::closeRace)
             else -> Text(text = "Waiting for the next stop to open.", style = MaterialTheme.typography.bodyLarge)
         }
+
+        // This screen is redrawn with every clock tick, which keeps "2 min ago" moving.
+        TeamSection(team, now = Instant.now())
 
         Text(text = "Route", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         for (stop in race.stops) {

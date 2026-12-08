@@ -11,10 +11,12 @@ import app.cityrace.android.flow.AppController
 import app.cityrace.android.race.PhotoUploads
 import app.cityrace.android.race.RaceRunner
 import app.cityrace.android.race.RaceStores
+import app.cityrace.android.race.TeamLink
 import app.cityrace.api.ApiException
 import app.cityrace.api.CityRaceApi
 import app.cityrace.api.HttpRequest
 import app.cityrace.api.HttpTransport
+import app.cityrace.api.OkHttpRealtimeConnector
 import app.cityrace.api.OkHttpTransport
 import app.cityrace.api.TokenStore
 import app.cityrace.location.FusedLocationSource
@@ -97,7 +99,8 @@ object AppModule {
         api: CityRaceApi,
         stores: OfflineStores,
         sync: SyncEngine,
-        photos: PhotoUploads
+        photos: PhotoUploads,
+        device: DeviceIdentity
     ): RaceRunner = RaceRunner(
         api = api,
         bundles = stores.bundles,
@@ -105,7 +108,8 @@ object AppModule {
         sync = sync,
         photos = photos,
         retryLater = { raceId -> SyncWorker.schedule(context, raceId) },
-        monotonicMs = SystemClock::elapsedRealtime
+        monotonicMs = SystemClock::elapsedRealtime,
+        teamLink = TeamLink(api, OkHttpRealtimeConnector(), { device.info() })
     )
 
     @Provides
