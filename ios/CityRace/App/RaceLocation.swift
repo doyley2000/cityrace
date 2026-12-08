@@ -2,12 +2,18 @@ import AppFlow
 import CoreLocation
 import Foundation
 
-/// The racer's positions while the race screen is showing. Location access was asked for when the
-/// race started; without it the stream stays empty and stops are reached with "I'm here" or a skip.
+/// The racer's positions for as long as the race is on: also with the phone locked in a pocket or
+/// another app in front (iOS shows its blue location marker then). Location access was asked for
+/// when the race started; without it the stream stays empty and stops are reached with "I'm here"
+/// or a skip.
 enum RaceLocation {
     static func positions() -> AsyncStream<Position> {
         AsyncStream { continuation in
             let task = Task {
+                // "While using the app" is enough: this session, begun with the race on screen, keeps
+                // the updates coming in the background. It needs the location background mode.
+                let background = CLBackgroundActivitySession()
+                defer { background.invalidate() }
                 do {
                     for try await update in CLLocationUpdate.liveUpdates(.fitness) {
                         guard let location = update.location, location.horizontalAccuracy >= 0 else { continue }
